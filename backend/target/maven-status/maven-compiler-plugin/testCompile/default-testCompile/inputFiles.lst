@@ -1,0 +1,3 @@
+/app/applet/backend/src/test/java/com/staynest/AuthIntegrationTests.java
+/app/applet/backend/src/test/java/com/staynest/PgAndRoomIntegrationTests.java
+/app/applet/backend/src/test/java/com/staynest/StayNestApplicationTests.java

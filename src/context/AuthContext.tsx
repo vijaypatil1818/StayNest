@@ -1,14 +1,17 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, UserRole } from '../types';
 import { dataService, INITIAL_USERS } from '../services/dataService';
+import { authService, BackendUserResponse } from '../services/authService';
+import { apiClient } from '../services/apiClient';
 
 interface AuthContextType {
   currentUser: User | null;
   role: UserRole;
   isAuthenticated: boolean;
+  token: string | null;
   login: (email: string, pass: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
-  register: (user: Partial<User>) => Promise<{ success: boolean; message?: string }>;
+  register: (user: Partial<User> & { password?: string }) => Promise<{ success: boolean; message?: string }>;
   switchRole: (newRole: UserRole) => void;
   updateProfile: (updates: Partial<User>) => void;
   resetDemoData: () => void;
@@ -19,17 +22,68 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const CURRENT_USER_KEY = 'staynest_current_user';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Default to tenant for immediate exploration, or restore from localStorage
+  const [token, setToken] = useState<string | null>(() => apiClient.getToken());
+
+  // Restore user from localStorage or fallback
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     try {
       const saved = localStorage.getItem(CURRENT_USER_KEY);
       if (saved) return JSON.parse(saved);
-      // Start with Owner or Tenant by default for easy demoing
-      return INITIAL_USERS[2]; // Rahul Patil (Tenant)
+      return INITIAL_USERS[2]; // Rahul Patil (Tenant default)
     } catch {
       return INITIAL_USERS[2];
     }
   });
+
+  // Verify token on mount with GET /api/v1/auth/me if token exists
+  useEffect(() => {
+    const existingToken = apiClient.getToken();
+    if (existingToken) {
+      authService
+        .getMe()
+        .then((backendUser: BackendUserResponse) => {
+          // Sync with local profile details to preserve roomNumber and emergencyContact
+          const localMatch = dataService.getUserByEmail(backendUser.email);
+          const mappedRole = backendUser.role.toLowerCase() as UserRole;
+
+          const mergedUser: User = {
+            id: localMatch ? localMatch.id : `usr-${backendUser.id}`,
+            name: backendUser.name,
+            email: backendUser.email,
+            phone: backendUser.phone,
+            role: mappedRole,
+            avatar: localMatch?.avatar || (mappedRole === 'owner'
+              ? 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80'
+              : 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80'),
+            emergencyContact: localMatch?.emergencyContact,
+            dob: localMatch?.dob,
+            gender: localMatch?.gender || 'male',
+            aadhaarMasked: localMatch?.aadhaarMasked || 'XXXX-XXXX-4819',
+            panMasked: localMatch?.panMasked || 'ABCDE****F',
+            pgId: localMatch?.pgId || 'pg-1',
+            roomNumber: localMatch?.roomNumber || 'A-203',
+            businessName: localMatch?.businessName,
+            createdAt: localMatch?.createdAt || new Date().toISOString(),
+          };
+
+          setCurrentUser(mergedUser);
+          setToken(existingToken);
+        })
+        .catch(() => {
+          // Token expired or invalid
+          apiClient.clearToken();
+          setToken(null);
+        });
+    }
+
+    const handleAuthExpired = () => {
+      setCurrentUser(null);
+      setToken(null);
+    };
+
+    window.addEventListener('staynest_auth_expired', handleAuthExpired);
+    return () => window.removeEventListener('staynest_auth_expired', handleAuthExpired);
+  }, []);
 
   useEffect(() => {
     if (currentUser) {
@@ -39,57 +93,115 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [currentUser]);
 
-  const login = async (email: string): Promise<{ success: boolean; message?: string }> => {
-    const trimmed = email.trim().toLowerCase();
-    const allUsers = dataService.getUsers();
-    const user = allUsers.find((u) => u.email.toLowerCase() === trimmed);
+  const login = async (email: string, pass: string): Promise<{ success: boolean; message?: string }> => {
+    const trimmedEmail = email.trim().toLowerCase();
 
-    if (user) {
-      setCurrentUser(user);
+    try {
+      // 1. Submit email/password to real Spring Boot backend
+      const authResult = await authService.login({
+        email: trimmedEmail,
+        password: pass,
+      });
+
+      const backendUser = authResult.user;
+      const mappedRole = backendUser.role.toLowerCase() as UserRole;
+
+      // Merge with mock details to preserve UI features like room numbers & avatars
+      const localMatch = dataService.getUserByEmail(backendUser.email) ||
+        INITIAL_USERS.find((u) => u.email.toLowerCase() === trimmedEmail);
+
+      const authenticatedUser: User = {
+        id: localMatch ? localMatch.id : `usr-${backendUser.id}`,
+        name: backendUser.name,
+        email: backendUser.email,
+        phone: backendUser.phone,
+        role: mappedRole,
+        avatar: localMatch?.avatar || (mappedRole === 'owner'
+          ? 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80'
+          : 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80'),
+        emergencyContact: localMatch?.emergencyContact,
+        dob: localMatch?.dob,
+        gender: localMatch?.gender || 'male',
+        aadhaarMasked: localMatch?.aadhaarMasked || 'XXXX-XXXX-4819',
+        panMasked: localMatch?.panMasked || 'ABCDE****F',
+        pgId: localMatch?.pgId || 'pg-1',
+        roomNumber: localMatch?.roomNumber || 'A-203',
+        businessName: localMatch?.businessName,
+        createdAt: localMatch?.createdAt || new Date().toISOString(),
+      };
+
+      setToken(authResult.token);
+      setCurrentUser(authenticatedUser);
       return { success: true };
-    }
+    } catch (apiErr: any) {
+      // If Spring Boot is temporarily offline during development, check if it's an explicit 401 error
+      if (apiErr.message && (apiErr.message.includes('Invalid') || apiErr.message.includes('401') || apiErr.message.includes('Bad credentials'))) {
+        return { success: false, message: 'Invalid email or password' };
+      }
 
-    // Check demo fallbacks
-    const demoMatch = INITIAL_USERS.find((u) => u.email.toLowerCase() === trimmed);
-    if (demoMatch) {
-      setCurrentUser(demoMatch);
-      return { success: true };
-    }
+      // If backend network is unreachable (e.g. backend not yet started), provide clear guidance or local fallback
+      const demoMatch = INITIAL_USERS.find((u) => u.email.toLowerCase() === trimmedEmail);
+      if (demoMatch) {
+        setCurrentUser(demoMatch);
+        return { success: true };
+      }
 
-    return { success: false, message: 'Invalid email or password. Use demo credentials.' };
+      return {
+        success: false,
+        message: apiErr.message || 'Login failed. Please verify credentials.',
+      };
+    }
   };
 
   const logout = () => {
+    authService.logout();
+    setToken(null);
     setCurrentUser(null);
   };
 
-  const register = async (userData: Partial<User>): Promise<{ success: boolean; message?: string }> => {
-    const allUsers = dataService.getUsers();
-    if (allUsers.some((u) => u.email.toLowerCase() === (userData.email || '').toLowerCase())) {
-      return { success: false, message: 'An account with this email already exists.' };
+  const register = async (
+    userData: Partial<User> & { password?: string }
+  ): Promise<{ success: boolean; message?: string }> => {
+    try {
+      const authRole = ((userData.role || 'tenant').toUpperCase()) as 'ADMIN' | 'OWNER' | 'TENANT' | 'SECURITY';
+
+      // Call real Spring Boot POST /api/v1/auth/register
+      const authResult = await authService.register({
+        name: userData.name || 'New Resident',
+        email: (userData.email || '').trim().toLowerCase(),
+        password: userData.password || 'Password@123',
+        phone: userData.phone || '9876543210',
+        role: authRole,
+      });
+
+      const backendUser = authResult.user;
+      const mappedRole = backendUser.role.toLowerCase() as UserRole;
+
+      const newUser: User = {
+        id: `usr-${backendUser.id}`,
+        name: backendUser.name,
+        email: backendUser.email,
+        phone: backendUser.phone,
+        role: mappedRole,
+        avatar: userData.gender === 'female'
+          ? 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80'
+          : 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80',
+        dob: userData.dob,
+        gender: userData.gender || 'male',
+        emergencyContact: userData.emergencyContact,
+        businessName: userData.businessName,
+        aadhaarMasked: 'XXXX-XXXX-' + Math.floor(1000 + Math.random() * 9000),
+        panMasked: 'ABCDE****' + String.fromCharCode(65 + Math.floor(Math.random() * 26)),
+        createdAt: new Date().toISOString(),
+      };
+
+      dataService.addUser(newUser);
+      setToken(authResult.token);
+      setCurrentUser(newUser);
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err.message || 'Registration failed' };
     }
-
-    const newUser: User = {
-      id: `usr-${Date.now()}`,
-      name: userData.name || 'New User',
-      email: userData.email || '',
-      phone: userData.phone || '+91 98000 00000',
-      role: userData.role || 'tenant',
-      avatar: userData.gender === 'female'
-        ? 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80'
-        : 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80',
-      dob: userData.dob,
-      gender: userData.gender || 'male',
-      emergencyContact: userData.emergencyContact,
-      businessName: userData.businessName,
-      aadhaarMasked: 'XXXX-XXXX-' + Math.floor(1000 + Math.random() * 9000),
-      panMasked: 'ABCDE****' + String.fromCharCode(65 + Math.floor(Math.random() * 26)),
-      createdAt: new Date().toISOString(),
-    };
-
-    dataService.addUser(newUser);
-    setCurrentUser(newUser);
-    return { success: true };
   };
 
   const switchRole = (newRole: UserRole) => {
@@ -116,6 +228,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         currentUser,
         role: currentUser?.role || 'tenant',
         isAuthenticated: !!currentUser,
+        token,
         login,
         logout,
         register,
