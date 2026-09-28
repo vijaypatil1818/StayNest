@@ -1,0 +1,6 @@
+{
+  "name": "StayNest - PG Accommodation Management System",
+  "description": "Smart PG Accommodation Management System for PG owners, tenants, security guards, and administrators with room booking, rent payments, complaints, and visitor tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
