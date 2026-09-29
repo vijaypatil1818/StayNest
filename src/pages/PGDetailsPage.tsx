@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PGProperty, Room } from '../types';
 import { dataService } from '../services/dataService';
+import { pgService } from '../services/pgService';
+import { roomService } from '../services/roomService';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { BookingModal } from '../components/modals/BookingModal';
 import {
@@ -22,8 +24,21 @@ interface PGDetailsPageProps {
 }
 
 export const PGDetailsPage: React.FC<PGDetailsPageProps> = ({ pgId, onNavigate }) => {
-  const pg = dataService.getPGById(pgId) || dataService.getPGs()[0];
-  const rooms = dataService.getRooms(pg.id);
+  const [pg, setPg] = useState<PGProperty>(() => dataService.getPGById(pgId) || dataService.getPGs()[0]);
+  const [rooms, setRooms] = useState<Room[]>(() => dataService.getRooms(pgId));
+
+  useEffect(() => {
+    let isMounted = true;
+    pgService.getById(pgId).then((p) => {
+      if (isMounted && p) setPg(p);
+    });
+    roomService.getAll(pgId).then((rmList) => {
+      if (isMounted && rmList && rmList.length > 0) setRooms(rmList);
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [pgId]);
 
   const [selectedRoomForBooking, setSelectedRoomForBooking] = useState<Room | null>(null);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);

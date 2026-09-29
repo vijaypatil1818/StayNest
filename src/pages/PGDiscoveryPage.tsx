@@ -1,5 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { dataService } from '../services/dataService';
+import { pgService } from '../services/pgService';
+import { PGProperty } from '../types';
 import { Search, MapPin, Star, Filter, ArrowRight, BedDouble } from 'lucide-react';
 
 interface PGDiscoveryPageProps {
@@ -14,7 +16,13 @@ export const PGDiscoveryPage: React.FC<PGDiscoveryPageProps> = ({ onNavigate, on
   const [selectedGender, setSelectedGender] = useState<string>('all');
   const [selectedAmenity, setSelectedAmenity] = useState<string>('all');
 
-  const pgs = useMemo(() => dataService.getPGs(), []);
+  const [pgs, setPgs] = useState<PGProperty[]>(() => dataService.getPGs());
+
+  useEffect(() => {
+    pgService.getAll().then((list) => {
+      if (list && list.length > 0) setPgs(list);
+    });
+  }, []);
 
   const filteredPGs = useMemo(() => {
     return pgs.filter((pg) => {
