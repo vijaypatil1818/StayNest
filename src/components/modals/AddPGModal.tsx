@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { PGProperty } from '../../types';
+import { pgService } from '../../services/pgService';
 import { dataService } from '../../services/dataService';
 import { useAuth } from '../../context/AuthContext';
 import { Building2 } from 'lucide-react';
@@ -46,46 +47,54 @@ export const AddPGModal: React.FC<AddPGModalProps> = ({ isOpen, onClose, onSucce
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || isSubmitting) return;
 
-    const newPG: PGProperty = {
-      id: `pg-${Date.now()}`,
-      name: name.trim(),
-      tagline: tagline.trim() || 'Modern Comfortable Living',
-      description: description.trim() || 'Well-maintained PG with all premium amenities and round-the-clock security.',
-      address: address.trim(),
-      area: area.trim(),
-      city: city.trim(),
-      state: state.trim(),
-      pincode: pincode.trim(),
-      landmark: landmark.trim(),
-      contactNumber,
-      email,
-      ownerId: currentUser?.id || 'usr-owner-1',
-      ownerName: currentUser?.name || 'Rajesh Sharma',
-      genderAllowed,
-      amenities: selectedAmenities,
-      rules: rules.split('\n').filter((r) => r.trim().length > 0),
-      checkInTime: '10:00 AM',
-      checkOutTime: '11:00 AM',
-      images: [
-        'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=800&auto=format&fit=crop&q=80',
-        'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=800&auto=format&fit=crop&q=80',
-      ],
-      startingPrice,
-      totalRooms: 10,
-      occupiedRooms: 0,
-      rating: 4.8,
-      reviewCount: 1,
-      status: 'active',
-      createdAt: new Date().toISOString(),
-    };
+    setIsSubmitting(true);
+    try {
+      const newPGData: Partial<PGProperty> = {
+        name: name.trim(),
+        tagline: tagline.trim() || 'Modern Comfortable Living',
+        description: description.trim() || 'Well-maintained PG with all premium amenities and round-the-clock security.',
+        address: address.trim(),
+        area: area.trim(),
+        city: city.trim(),
+        state: state.trim(),
+        pincode: pincode.trim(),
+        landmark: landmark.trim(),
+        contactNumber,
+        email,
+        ownerId: currentUser?.id || 'usr-owner-1',
+        ownerName: currentUser?.name || 'Rajesh Sharma',
+        genderAllowed,
+        amenities: selectedAmenities,
+        rules: rules.split('\n').filter((r) => r.trim().length > 0),
+        checkInTime: '10:00 AM',
+        checkOutTime: '11:00 AM',
+        images: [
+          'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=800&auto=format&fit=crop&q=80',
+          'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=800&auto=format&fit=crop&q=80',
+        ],
+        startingPrice,
+        totalRooms: 10,
+        occupiedRooms: 0,
+        rating: 4.8,
+        reviewCount: 1,
+        status: 'active',
+      };
 
-    dataService.addPG(newPG);
-    if (onSuccess) onSuccess(newPG);
-    onClose();
+      const createdPG = await pgService.create(newPGData);
+      if (onSuccess) onSuccess(createdPG);
+      onClose();
+    } catch {
+      // Handled cleanly
+      onClose();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

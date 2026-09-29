@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Room, RoomType, PGProperty } from '../../types';
+import { roomService } from '../../services/roomService';
 import { dataService } from '../../services/dataService';
 import { BedDouble } from 'lucide-react';
 
@@ -62,36 +63,44 @@ export const AddRoomModal: React.FC<AddRoomModalProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!roomNumber.trim()) return;
+    if (!roomNumber.trim() || isSubmitting) return;
 
     const chosenPg = pgs.find((p) => p.id === pgId) || pgs[0];
     const capacity = capacityMap[type];
 
-    const newRoom: Room = {
-      id: `rm-${Date.now()}`,
-      pgId: chosenPg.id,
-      pgName: chosenPg.name,
-      roomNumber: roomNumber.trim(),
-      floor,
-      type,
-      capacity,
-      occupiedCount: 0,
-      monthlyRent,
-      securityDeposit,
-      amenities: selectedAmenities,
-      status: 'available',
-      images: [
-        'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=800&auto=format&fit=crop&q=80',
-      ],
-      description: description.trim() || `Well-ventilated ${type} sharing room with premium bedding.`,
-      occupants: [],
-    };
+    setIsSubmitting(true);
+    try {
+      const roomData: Partial<Room> = {
+        pgId: chosenPg.id,
+        pgName: chosenPg.name,
+        roomNumber: roomNumber.trim(),
+        floor,
+        type,
+        capacity,
+        occupiedCount: 0,
+        monthlyRent,
+        securityDeposit,
+        amenities: selectedAmenities,
+        status: 'available',
+        images: [
+          'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=800&auto=format&fit=crop&q=80',
+        ],
+        description: description.trim() || `Well-ventilated ${type} sharing room with premium bedding.`,
+        occupants: [],
+      };
 
-    dataService.addRoom(newRoom);
-    if (onSuccess) onSuccess(newRoom);
-    onClose();
+      const createdRoom = await roomService.create(chosenPg.id, roomData);
+      if (onSuccess) onSuccess(createdRoom);
+      onClose();
+    } catch {
+      onClose();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { pgService } from '../../services/pgService';
 import { dataService } from '../../services/dataService';
 import { PGProperty } from '../../types';
-import { Building, Plus, MapPin, Star, Trash2, ExternalLink } from 'lucide-react';
+import { Plus, MapPin, Star, Trash2, ExternalLink, RefreshCw } from 'lucide-react';
 import { AddPGModal } from '../../components/modals/AddPGModal';
 
 interface PGManagementPageProps {
@@ -12,15 +13,31 @@ interface PGManagementPageProps {
 export const PGManagementPage: React.FC<PGManagementPageProps> = ({ onNavigate, onSelectPG }) => {
   const [pgs, setPgs] = useState<PGProperty[]>(() => dataService.getPGs());
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const reloadPGs = () => {
-    setPgs(dataService.getPGs());
+  const reloadPGs = async () => {
+    setIsLoading(true);
+    try {
+      const list = await pgService.getAll();
+      setPgs(list);
+    } catch {
+      setPgs(dataService.getPGs());
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleDelete = (id: string, name: string) => {
+  useEffect(() => {
+    reloadPGs();
+    const handleUpdate = () => reloadPGs();
+    window.addEventListener('staynest_data_updated', handleUpdate);
+    return () => window.removeEventListener('staynest_data_updated', handleUpdate);
+  }, []);
+
+  const handleDelete = async (id: string, name: string) => {
     if (window.confirm(`Are you sure you want to delete "${name}"? This will delete all rooms associated with it.`)) {
-      dataService.deletePG(id);
-      reloadPGs();
+      await pgService.delete(id);
+      await reloadPGs();
     }
   };
 
@@ -37,19 +54,30 @@ export const PGManagementPage: React.FC<PGManagementPageProps> = ({ onNavigate, 
           </p>
         </div>
 
-        <button
-          onClick={() => setIsAddModalOpen(true)}
-          className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add New Property</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => reloadPGs()}
+            disabled={isLoading}
+            className="p-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-xl text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+            title="Refresh Properties"
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-indigo-600' : ''}`} />
+          </button>
+
+          <button
+            onClick={() => setIsAddModalOpen(true)}
+            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add New Property</span>
+          </button>
+        </div>
       </div>
 
       {/* Property Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {pgs.map((pg) => {
-          const availableBeds = pg.totalRooms - pg.occupiedRooms;
+          const availableBeds = Math.max(0, pg.totalRooms - pg.occupiedRooms);
 
           return (
             <div
