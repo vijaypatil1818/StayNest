@@ -21,6 +21,16 @@ export const AddRoomModal: React.FC<AddRoomModalProps> = ({
   onSuccess,
 }) => {
   const [pgId, setPgId] = useState(selectedPgId || pgs[0]?.id || 'pg-1');
+
+  React.useEffect(() => {
+    if (isOpen) {
+      if (selectedPgId && pgs.some((p) => p.id === selectedPgId)) {
+        setPgId(selectedPgId);
+      } else if (pgs.length > 0 && !pgs.some((p) => p.id === pgId)) {
+        setPgId(pgs[0].id);
+      }
+    }
+  }, [isOpen, selectedPgId, pgs]);
   const [roomNumber, setRoomNumber] = useState('');
   const [floor, setFloor] = useState(1);
   const [type, setType] = useState<RoomType>('double');

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Building,
   BedDouble,
@@ -14,6 +14,8 @@ import {
 import { StatCard } from '../../components/ui/StatCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { dataService } from '../../services/dataService';
+import { bookingService } from '../../services/bookingService';
+import { Booking } from '../../types';
 import {
   ResponsiveContainer,
   BarChart,
@@ -34,8 +36,12 @@ interface AdminDashboardProps {
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) => {
   const [timeFilter, setTimeFilter] = useState<'today' | 'week' | 'month' | 'year'>('month');
+  const [bookings, setBookings] = useState<Booking[]>(() => dataService.getBookings());
 
-  const bookings = dataService.getBookings();
+  useEffect(() => {
+    bookingService.getAll().then(setBookings).catch(() => {});
+  }, []);
+
   const invoices = dataService.getInvoices();
   const complaints = dataService.getComplaints();
 

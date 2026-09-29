@@ -15,6 +15,7 @@ import {
 import { StatCard } from '../../components/ui/StatCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { dataService } from '../../services/dataService';
+import { bookingService } from '../../services/bookingService';
 import { Booking, RentInvoice, Complaint } from '../../types';
 import {
   ResponsiveContainer,
@@ -38,29 +39,39 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({ onNavigate }) =>
   const [invoices, setInvoices] = useState<RentInvoice[]>([]);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
 
-  const loadData = () => {
-    setBookings(dataService.getBookings());
+  const loadData = async () => {
     setInvoices(dataService.getInvoices());
     setComplaints(dataService.getComplaints());
+    try {
+      const bList = await bookingService.getAll();
+      setBookings(bList);
+    } catch {
+      setBookings(dataService.getBookings());
+    }
   };
 
   useEffect(() => {
     loadData();
-    const handleUpdate = () => loadData();
-    window.addEventListener('staynest_data_updated', handleUpdate);
-    return () => window.removeEventListener('staynest_data_updated', handleUpdate);
   }, []);
 
-  const handleApproveBooking = (id: string) => {
-    dataService.updateBookingStatus(id, 'approved');
-    loadData();
+  const handleApproveBooking = async (id: string) => {
+    try {
+      await bookingService.updateStatus(id, 'approved');
+      await loadData();
+    } catch (err: any) {
+      alert(err.message || 'Failed to approve booking');
+    }
   };
 
-  const handleRejectBooking = (id: string) => {
+  const handleRejectBooking = async (id: string) => {
     const reason = window.prompt('Enter reason for rejection:', 'No bed available');
     if (reason !== null) {
-      dataService.updateBookingStatus(id, 'rejected', reason);
-      loadData();
+      try {
+        await bookingService.updateStatus(id, 'rejected', reason);
+        await loadData();
+      } catch (err: any) {
+        alert(err.message || 'Failed to reject booking');
+      }
     }
   };
 

@@ -125,14 +125,12 @@ class PgService {
       const qs = query.toString() ? `?${query.toString()}` : '';
       const res = await apiClient.get<BackendPgResponse[]>(`/api/v1/pgs${qs}`);
       if (Array.isArray(res) && res.length > 0) {
+        // Authoritative backend response
         const mapped = res.map(mapBackendPgToProperty);
-        mapped.forEach((p) => {
-          if (!dataService.getPGById(p.id)) {
-            dataService.addPG(p);
-          } else {
-            dataService.updatePG(p.id, p);
-          }
-        });
+        // Silently update local store cache with the authoritative list without dispatching staynest_data_updated
+        if (!params || Object.keys(params).length === 0) {
+          dataService.setPGs(mapped, false);
+        }
         return mapped;
       }
     } catch {
@@ -146,9 +144,7 @@ class PgService {
       const numId = parsePgNumericId(id);
       const res = await apiClient.get<BackendPgResponse>(`/api/v1/pgs/${numId}`);
       if (res && res.id) {
-        const mapped = mapBackendPgToProperty(res);
-        dataService.updatePG(mapped.id, mapped);
-        return mapped;
+        return mapBackendPgToProperty(res);
       }
     } catch {
       // Fallback

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { dataService } from '../../services/dataService';
+import { bookingService } from '../../services/bookingService';
 import { Booking, BookingStatus } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { BookmarkCheck, Check, X, Receipt, Eye } from 'lucide-react';
@@ -13,42 +14,61 @@ interface BookingManagementPageProps {
 export const BookingManagementPage: React.FC<BookingManagementPageProps> = () => {
   const { role, currentUser } = useAuth();
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [loading, setLoading] = useState(false);
   const [selectedBookingForVoucher, setSelectedBookingForVoucher] = useState<Booking | null>(null);
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
 
-  const reloadData = () => {
-    // If tenant, show only their bookings; else show all
-    if (role === 'tenant') {
-      setBookings(dataService.getBookings(currentUser?.id));
-    } else {
-      setBookings(dataService.getBookings());
+  const reloadData = async () => {
+    setLoading(true);
+    try {
+      const data = await bookingService.getAll(
+        role === 'tenant' ? { tenantId: currentUser?.id } : undefined
+      );
+      setBookings(data);
+    } catch {
+      if (role === 'tenant') {
+        setBookings(dataService.getBookings(currentUser?.id));
+      } else {
+        setBookings(dataService.getBookings());
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
     reloadData();
-    const handleUpdate = () => reloadData();
-    window.addEventListener('staynest_data_updated', handleUpdate);
-    return () => window.removeEventListener('staynest_data_updated', handleUpdate);
   }, [role, currentUser]);
 
-  const handleApprove = (id: string) => {
-    dataService.updateBookingStatus(id, 'approved');
-    reloadData();
-  };
-
-  const handleReject = (id: string) => {
-    const reason = window.prompt('Specify reason for rejection:', 'Room capacity fully booked');
-    if (reason !== null) {
-      dataService.updateBookingStatus(id, 'rejected', reason);
-      reloadData();
+  const handleApprove = async (id: string) => {
+    try {
+      await bookingService.updateStatus(id, 'approved');
+      await reloadData();
+    } catch (err: any) {
+      alert(err.message || 'Failed to approve booking');
     }
   };
 
-  const handleCancel = (id: string) => {
+  const handleReject = async (id: string) => {
+    const reason = window.prompt('Specify reason for rejection:', 'Room capacity fully booked');
+    if (reason !== null) {
+      try {
+        await bookingService.updateStatus(id, 'rejected', reason);
+        await reloadData();
+      } catch (err: any) {
+        alert(err.message || 'Failed to reject booking');
+      }
+    }
+  };
+
+  const handleCancel = async (id: string) => {
     if (window.confirm('Are you sure you want to cancel this booking?')) {
-      dataService.updateBookingStatus(id, 'cancelled');
-      reloadData();
+      try {
+        await bookingService.cancel(id);
+        await reloadData();
+      } catch (err: any) {
+        alert(err.message || 'Failed to cancel booking');
+      }
     }
   };
 

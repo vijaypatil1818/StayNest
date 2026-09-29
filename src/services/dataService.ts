@@ -175,9 +175,9 @@ export const INITIAL_PGS: PGProperty[] = [
   },
   {
     id: 'pg-4',
-    name: 'Royal Stay PG',
+    name: 'Silver Oak',
     tagline: 'Affordable, Quality Co-Living in Tech Corridor',
-    description: 'Walking distance to Phase 1 IT Park. Ideal for software engineers and trainees looking for economical living without compromising on hygiene, power backup, or fast Wi-Fi.',
+    description: 'Walking distance to Tech Park. Ideal for software engineers and trainees looking for economical living without compromising on hygiene, power backup, or fast Wi-Fi.',
     address: 'Near Blue Ridge SEZ, Phase 1',
     area: 'Hinjewadi',
     city: 'Pune',
@@ -185,9 +185,9 @@ export const INITIAL_PGS: PGProperty[] = [
     pincode: '411057',
     landmark: 'Near Rajiv Gandhi Infotech Park',
     contactNumber: '+91 98112 33445',
-    email: 'royalstay@staynest.com',
-    ownerId: 'usr-owner-3',
-    ownerName: 'Vikas Kadam',
+    email: 'silveroak@staynest.com',
+    ownerId: 'usr-owner-1',
+    ownerName: 'Rajesh Sharma',
     genderAllowed: 'male',
     amenities: ['WiFi', 'TV', 'Washing Machine', 'Parking', 'Power Backup', 'CCTV', 'Security', 'Food', 'Housekeeping'],
     rules: [
@@ -796,10 +796,12 @@ class DataService {
     }
   }
 
-  private setStorage<T>(key: string, data: T): void {
+  private setStorage<T>(key: string, data: T, notify = true): void {
     try {
       localStorage.setItem(key, JSON.stringify(data));
-      window.dispatchEvent(new Event('staynest_data_updated'));
+      if (notify) {
+        window.dispatchEvent(new Event('staynest_data_updated'));
+      }
     } catch (e) {
       console.error('Storage write failed', e);
     }
@@ -850,22 +852,71 @@ class DataService {
 
   // PGs
   public getPGs(): PGProperty[] {
-    return this.getStorage<PGProperty[]>(STORAGE_KEYS.PGS, INITIAL_PGS);
+    const raw = this.getStorage<PGProperty[]>(STORAGE_KEYS.PGS, INITIAL_PGS);
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+    const deduplicated: PGProperty[] = [];
+
+    for (const pg of raw) {
+      if (!pg || !pg.id) continue;
+      const nameKey = `${pg.name?.trim().toLowerCase()}_${pg.city?.trim().toLowerCase()}`;
+      if (!seenIds.has(pg.id) && !seenNames.has(nameKey)) {
+        seenIds.add(pg.id);
+        seenNames.add(nameKey);
+        deduplicated.push(pg);
+      }
+    }
+    return deduplicated;
+  }
+
+  public setPGs(pgs: PGProperty[], notify = false): void {
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+    const deduplicated: PGProperty[] = [];
+
+    for (const pg of pgs) {
+      if (!pg || !pg.id) continue;
+      const nameKey = `${pg.name?.trim().toLowerCase()}_${pg.city?.trim().toLowerCase()}`;
+      if (!seenIds.has(pg.id) && !seenNames.has(nameKey)) {
+        seenIds.add(pg.id);
+        seenNames.add(nameKey);
+        deduplicated.push(pg);
+      }
+    }
+    this.setStorage(STORAGE_KEYS.PGS, deduplicated, notify);
   }
 
   public getPGById(id: string): PGProperty | undefined {
-    return this.getPGs().find((p) => p.id === id);
+    const cleanId = id.toString();
+    const numericPart = cleanId.replace(/^pg-/, '');
+    return this.getPGs().find(
+      (p) => p.id === cleanId || p.id === `pg-${numericPart}` || p.id === numericPart
+    );
   }
 
   public addPG(pg: PGProperty): void {
     const pgs = this.getPGs();
-    pgs.unshift(pg);
+    const nameKey = `${pg.name?.trim().toLowerCase()}_${pg.city?.trim().toLowerCase()}`;
+    const existingIdx = pgs.findIndex(
+      (p) =>
+        p.id === pg.id ||
+        `${p.name?.trim().toLowerCase()}_${p.city?.trim().toLowerCase()}` === nameKey
+    );
+    if (existingIdx !== -1) {
+      pgs[existingIdx] = { ...pgs[existingIdx], ...pg };
+    } else {
+      pgs.unshift(pg);
+    }
     this.setStorage(STORAGE_KEYS.PGS, pgs);
   }
 
   public updatePG(id: string, updates: Partial<PGProperty>): void {
     const pgs = this.getPGs();
-    const idx = pgs.findIndex((p) => p.id === id);
+    const cleanId = id.toString();
+    const numericPart = cleanId.replace(/^pg-/, '');
+    const idx = pgs.findIndex(
+      (p) => p.id === cleanId || p.id === `pg-${numericPart}` || p.id === numericPart
+    );
     if (idx !== -1) {
       pgs[idx] = { ...pgs[idx], ...updates };
       this.setStorage(STORAGE_KEYS.PGS, pgs);
@@ -873,32 +924,80 @@ class DataService {
   }
 
   public deletePG(id: string): void {
-    const pgs = this.getPGs().filter((p) => p.id !== id);
+    const cleanId = id.toString();
+    const numericPart = cleanId.replace(/^pg-/, '');
+    const pgs = this.getPGs().filter(
+      (p) => p.id !== cleanId && p.id !== `pg-${numericPart}` && p.id !== numericPart
+    );
     this.setStorage(STORAGE_KEYS.PGS, pgs);
   }
 
   // Rooms
   public getRooms(pgId?: string): Room[] {
-    const rooms = this.getStorage<Room[]>(STORAGE_KEYS.ROOMS, INITIAL_ROOMS);
-    if (pgId) {
-      return rooms.filter((r) => r.pgId === pgId);
+    const raw = this.getStorage<Room[]>(STORAGE_KEYS.ROOMS, INITIAL_ROOMS);
+    const seenIds = new Set<string>();
+    const deduplicated: Room[] = [];
+
+    for (const r of raw) {
+      if (!r || !r.id) continue;
+      if (!seenIds.has(r.id)) {
+        seenIds.add(r.id);
+        deduplicated.push(r);
+      }
     }
-    return rooms;
+
+    if (pgId && pgId !== 'all') {
+      const cleanPgId = pgId.toString();
+      const numPgId = cleanPgId.replace(/^pg-/, '');
+      return deduplicated.filter(
+        (r) =>
+          r.pgId === cleanPgId ||
+          r.pgId === `pg-${numPgId}` ||
+          r.pgId === numPgId
+      );
+    }
+    return deduplicated;
+  }
+
+  public setRooms(rooms: Room[], notify = false): void {
+    const seenIds = new Set<string>();
+    const deduplicated: Room[] = [];
+    for (const r of rooms) {
+      if (!r || !r.id) continue;
+      if (!seenIds.has(r.id)) {
+        seenIds.add(r.id);
+        deduplicated.push(r);
+      }
+    }
+    this.setStorage(STORAGE_KEYS.ROOMS, deduplicated, notify);
   }
 
   public getRoomById(id: string): Room | undefined {
-    return this.getRooms().find((r) => r.id === id);
+    const cleanId = id.toString();
+    const numPart = cleanId.replace(/^rm-/, '');
+    return this.getRooms().find(
+      (r) => r.id === cleanId || r.id === `rm-${numPart}` || r.id === numPart
+    );
   }
 
   public addRoom(room: Room): void {
     const rooms = this.getRooms();
-    rooms.unshift(room);
+    const existingIdx = rooms.findIndex((r) => r.id === room.id);
+    if (existingIdx !== -1) {
+      rooms[existingIdx] = { ...rooms[existingIdx], ...room };
+    } else {
+      rooms.unshift(room);
+    }
     this.setStorage(STORAGE_KEYS.ROOMS, rooms);
   }
 
   public updateRoom(id: string, updates: Partial<Room>): void {
     const rooms = this.getRooms();
-    const idx = rooms.findIndex((r) => r.id === id);
+    const cleanId = id.toString();
+    const numPart = cleanId.replace(/^rm-/, '');
+    const idx = rooms.findIndex(
+      (r) => r.id === cleanId || r.id === `rm-${numPart}` || r.id === numPart
+    );
     if (idx !== -1) {
       rooms[idx] = { ...rooms[idx], ...updates };
       this.setStorage(STORAGE_KEYS.ROOMS, rooms);
@@ -906,11 +1005,28 @@ class DataService {
   }
 
   public deleteRoom(id: string): void {
-    const rooms = this.getRooms().filter((r) => r.id !== id);
+    const cleanId = id.toString();
+    const numPart = cleanId.replace(/^rm-/, '');
+    const rooms = this.getRooms().filter(
+      (r) => r.id !== cleanId && r.id !== `rm-${numPart}` && r.id !== numPart
+    );
     this.setStorage(STORAGE_KEYS.ROOMS, rooms);
   }
 
   // Bookings
+  public setBookings(bookings: Booking[], notify = false): void {
+    const seenIds = new Set<string>();
+    const deduplicated: Booking[] = [];
+    for (const b of bookings) {
+      if (!b || !b.id) continue;
+      if (!seenIds.has(b.id)) {
+        seenIds.add(b.id);
+        deduplicated.push(b);
+      }
+    }
+    this.setStorage(STORAGE_KEYS.BOOKINGS, deduplicated, notify);
+  }
+
   public getBookings(tenantId?: string): Booking[] {
     const bookings = this.getStorage<Booking[]>(STORAGE_KEYS.BOOKINGS, INITIAL_BOOKINGS);
     if (tenantId) {

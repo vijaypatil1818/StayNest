@@ -94,15 +94,11 @@ class RoomService {
 
       const qs = query.toString() ? `?${query.toString()}` : '';
       const res = await apiClient.get<BackendRoomResponse[]>(`/api/v1/rooms${qs}`);
-      if (Array.isArray(res) && res.length > 0) {
+      if (Array.isArray(res)) {
         const mapped = res.map(mapBackendRoomToRoom);
-        mapped.forEach((r) => {
-          if (!dataService.getRoomById(r.id)) {
-            dataService.addRoom(r);
-          } else {
-            dataService.updateRoom(r.id, r);
-          }
-        });
+        if (!pgId && (!status || status === 'all')) {
+          dataService.setRooms(mapped, false);
+        }
         return mapped;
       }
     } catch {
@@ -116,8 +112,7 @@ class RoomService {
       const numId = parsePgNumericId(pgId);
       const res = await apiClient.get<BackendRoomResponse[]>(`/api/v1/pgs/${numId}/rooms`);
       if (Array.isArray(res) && res.length > 0) {
-        const mapped = res.map(mapBackendRoomToRoom);
-        return mapped;
+        return res.map(mapBackendRoomToRoom);
       }
     } catch {
       // Fallback
@@ -130,9 +125,7 @@ class RoomService {
       const numId = parseRoomNumericId(id);
       const res = await apiClient.get<BackendRoomResponse>(`/api/v1/rooms/${numId}`);
       if (res && res.id) {
-        const mapped = mapBackendRoomToRoom(res);
-        dataService.updateRoom(mapped.id, mapped);
-        return mapped;
+        return mapBackendRoomToRoom(res);
       }
     } catch {
       // Fallback

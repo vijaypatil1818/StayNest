@@ -14,8 +14,11 @@ export const PGManagementPage: React.FC<PGManagementPageProps> = ({ onNavigate, 
   const [pgs, setPgs] = useState<PGProperty[]>(() => dataService.getPGs());
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const isFetchingRef = React.useRef(false);
 
   const reloadPGs = async () => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
     setIsLoading(true);
     try {
       const list = await pgService.getAll();
@@ -24,6 +27,7 @@ export const PGManagementPage: React.FC<PGManagementPageProps> = ({ onNavigate, 
       setPgs(dataService.getPGs());
     } finally {
       setIsLoading(false);
+      isFetchingRef.current = false;
     }
   };
 

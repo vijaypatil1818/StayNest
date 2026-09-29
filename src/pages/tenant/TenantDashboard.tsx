@@ -15,6 +15,7 @@ import { StatCard } from '../../components/ui/StatCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { useAuth } from '../../context/AuthContext';
 import { dataService } from '../../services/dataService';
+import { bookingService } from '../../services/bookingService';
 import { RentInvoice, Complaint, Booking } from '../../types';
 import { PaymentModal } from '../../components/modals/PaymentModal';
 import { ReceiptModal } from '../../components/modals/ReceiptModal';
@@ -42,17 +43,19 @@ export const TenantDashboard: React.FC<TenantDashboardProps> = ({ onNavigate }) 
   const [isVisitorModalOpen, setIsVisitorModalOpen] = useState(false);
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
 
-  const loadData = () => {
+  const loadData = async () => {
     setInvoices(dataService.getInvoices(currentUser?.id));
     setComplaints(dataService.getComplaints(currentUser?.id));
-    setBookings(dataService.getBookings(currentUser?.id));
+    try {
+      const bList = await bookingService.getAll({ tenantId: currentUser?.id });
+      setBookings(bList);
+    } catch {
+      setBookings(dataService.getBookings(currentUser?.id));
+    }
   };
 
   useEffect(() => {
     loadData();
-    const handleUpdate = () => loadData();
-    window.addEventListener('staynest_data_updated', handleUpdate);
-    return () => window.removeEventListener('staynest_data_updated', handleUpdate);
   }, [currentUser]);
 
   const pendingInvoice = invoices.find((i) => i.status === 'pending' || i.status === 'overdue');

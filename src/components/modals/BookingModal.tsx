@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Room, PGProperty, Booking } from '../../types';
 import { dataService } from '../../services/dataService';
+import { bookingService } from '../../services/bookingService';
 import { useAuth } from '../../context/AuthContext';
 import { Calendar, User, Phone, Mail, FileText, CheckCircle2, ShieldAlert } from 'lucide-react';
 
@@ -36,12 +37,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [notes, setNotes] = useState('Looking forward to smooth move-in. Clean vegetarian meal preferred.');
   const [error, setError] = useState('');
   const [createdBooking, setCreatedBooking] = useState<Booking | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!room || !pg) return null;
 
   const totalAdvance = room.monthlyRent + room.securityDeposit;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -56,34 +58,41 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       return;
     }
 
-    const newBooking: Booking = {
-      id: `bkg-${Date.now()}`,
-      bookingNumber: `SN-BKG-2025-${Math.floor(100 + Math.random() * 900)}`,
-      pgId: pg.id,
-      pgName: pg.name,
-      roomId: room.id,
-      roomNumber: room.roomNumber,
-      roomType: room.type,
-      tenantId: currentUser?.id || `usr-temp-${Date.now()}`,
-      tenantName,
-      tenantEmail,
-      tenantPhone,
-      bookingDate: new Date().toISOString().split('T')[0],
-      moveInDate,
-      durationMonths,
-      monthlyRent: room.monthlyRent,
-      depositAmount: room.securityDeposit,
-      totalPaid: 0,
-      status: 'pending',
-      idProofType,
-      idProofNumber,
-      notes,
-    };
+    setIsSubmitting(true);
+    try {
+      const newBooking: Partial<Booking> = {
+        id: `bkg-${Date.now()}`,
+        bookingNumber: `SN-BKG-2025-${Math.floor(100 + Math.random() * 900)}`,
+        pgId: pg.id,
+        pgName: pg.name,
+        roomId: room.id,
+        roomNumber: room.roomNumber,
+        roomType: room.type,
+        tenantId: currentUser?.id || `usr-temp-${Date.now()}`,
+        tenantName,
+        tenantEmail,
+        tenantPhone,
+        bookingDate: new Date().toISOString().split('T')[0],
+        moveInDate,
+        durationMonths,
+        monthlyRent: room.monthlyRent,
+        depositAmount: room.securityDeposit,
+        totalPaid: 0,
+        status: 'pending',
+        idProofType,
+        idProofNumber,
+        notes,
+      };
 
-    dataService.addBooking(newBooking);
-    setCreatedBooking(newBooking);
-    if (onBookingSuccess) {
-      onBookingSuccess(newBooking);
+      const result = await bookingService.create(newBooking);
+      setCreatedBooking(result);
+      if (onBookingSuccess) {
+        onBookingSuccess(result);
+      }
+    } catch (err: any) {
+      setError(err.message || 'Failed to submit booking request. Please check room availability.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -320,9 +329,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             </button>
             <button
               type="submit"
-              className="w-2/3 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-xs transition-colors"
+              disabled={isSubmitting}
+              className="w-2/3 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-xs transition-colors"
             >
-              Submit Booking Application
+              {isSubmitting ? 'Submitting Application...' : 'Submit Booking Application'}
             </button>
           </div>
         </form>

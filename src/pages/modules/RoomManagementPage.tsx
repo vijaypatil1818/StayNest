@@ -19,8 +19,11 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
   const [selectedPgId, setSelectedPgId] = useState<string>('all');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const isFetchingRef = React.useRef(false);
 
   const reloadData = async () => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
     setIsLoading(true);
     try {
       const [pgList, roomList] = await Promise.all([
@@ -34,12 +37,15 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
       setRooms(dataService.getRooms(selectedPgId !== 'all' ? selectedPgId : undefined));
     } finally {
       setIsLoading(false);
+      isFetchingRef.current = false;
     }
   };
 
   useEffect(() => {
     reloadData();
-    const handleUpdate = () => reloadData();
+    const handleUpdate = () => {
+      reloadData();
+    };
     window.addEventListener('staynest_data_updated', handleUpdate);
     return () => window.removeEventListener('staynest_data_updated', handleUpdate);
   }, [selectedPgId]);
