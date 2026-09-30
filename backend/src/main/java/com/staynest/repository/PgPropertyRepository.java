@@ -8,6 +8,8 @@ import java.util.List;
 
 @Repository
 public interface PgPropertyRepository extends JpaRepository<PgProperty, Long> {
-    List<PgProperty> findByOwnerId(Long ownerId);
     List<PgProperty> findByCityIgnoreCase(String city);
+    List<PgProperty> findByOwnerId(Long ownerId);
+    List<PgProperty> findByOwnerEmail(String email);
+    List<PgProperty> findByGenderTypeIgnoreCase(String genderType);
 }

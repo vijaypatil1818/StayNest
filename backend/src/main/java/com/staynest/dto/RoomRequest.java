@@ -1,53 +1,35 @@
 package com.staynest.dto;
 
 import com.staynest.entity.RoomStatus;
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
-
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.List;
 
 public class RoomRequest {
 
     @NotBlank(message = "Room number is required")
-    @Size(max = 30, message = "Room number cannot exceed 30 characters")
     private String roomNumber;
 
     @NotNull(message = "Floor is required")
-    private Integer floor = 1;
+    private Integer floor;
 
     @NotNull(message = "Capacity is required")
-    @Min(value = 1, message = "Capacity must be greater than zero")
-    private Integer capacity = 1;
+    private Integer capacity;
 
-    @NotNull(message = "Occupied beds count is required")
-    @Min(value = 0, message = "Occupied beds cannot be negative")
     private Integer occupiedBeds = 0;
 
-    @NotNull(message = "Monthly rent is required")
-    @DecimalMin(value = "0.00", message = "Rent must be greater than or equal to zero")
+    @NotNull(message = "Rent is required")
     private BigDecimal rent;
 
-    private RoomStatus status;
-    private String type = "SINGLE";
-    private BigDecimal securityDeposit = BigDecimal.ZERO;
-    private List<String> amenities = new ArrayList<>();
-    private List<String> images = new ArrayList<>();
+    private RoomStatus status = RoomStatus.AVAILABLE;
+    private String type = "double";
+    private BigDecimal securityDeposit;
+    private List<String> amenities;
+    private List<String> images;
     private String description;
 
     public RoomRequest() {
-    }
-
-    public RoomRequest(String roomNumber, Integer floor, Integer capacity, Integer occupiedBeds, BigDecimal rent) {
-        this.roomNumber = roomNumber;
-        this.floor = floor;
-        this.capacity = capacity;
-        this.occupiedBeds = occupiedBeds;
-        this.rent = rent;
     }
 
     public String getRoomNumber() {

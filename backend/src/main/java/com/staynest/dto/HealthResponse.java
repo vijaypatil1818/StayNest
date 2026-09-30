@@ -1,22 +1,15 @@
 package com.staynest.dto;
 
-import java.time.LocalDateTime;
-
 public class HealthResponse {
     private String status;
     private String service;
-    private LocalDateTime timestamp;
 
     public HealthResponse() {
-        this.status = "UP";
-        this.service = "StayNest Backend";
-        this.timestamp = LocalDateTime.now();
     }
 
     public HealthResponse(String status, String service) {
         this.status = status;
         this.service = service;
-        this.timestamp = LocalDateTime.now();
     }
 
     public String getStatus() {
@@ -33,13 +26,5 @@ public class HealthResponse {
 
     public void setService(String service) {
         this.service = service;
-    }
-
-    public LocalDateTime getTimestamp() {
-        return timestamp;
-    }
-
-    public void setTimestamp(LocalDateTime timestamp) {
-        this.timestamp = timestamp;
     }
 }

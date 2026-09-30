@@ -2,28 +2,26 @@ package com.staynest.dto;
 
 import com.staynest.entity.Room;
 import com.staynest.entity.RoomStatus;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 public class RoomResponse {
-
     private Long id;
     private Long pgId;
     private String pgName;
     private String roomNumber;
-    private Integer floor;
-    private Integer capacity;
-    private Integer occupiedBeds;
+    private int floor;
+    private int capacity;
+    private int occupiedBeds;
     private BigDecimal rent;
     private RoomStatus status;
     private String type;
     private BigDecimal securityDeposit;
-    private List<String> amenities = new ArrayList<>();
-    private List<String> images = new ArrayList<>();
+    private List<String> amenities;
+    private List<String> images;
     private String description;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -33,42 +31,37 @@ public class RoomResponse {
 
     public static RoomResponse fromEntity(Room room) {
         if (room == null) return null;
-
-        RoomResponse response = new RoomResponse();
-        response.setId(room.getId());
+        RoomResponse res = new RoomResponse();
+        res.setId(room.getId());
         if (room.getPg() != null) {
-            response.setPgId(room.getPg().getId());
-            response.setPgName(room.getPg().getName());
+            res.setPgId(room.getPg().getId());
+            res.setPgName(room.getPg().getName());
         }
-        response.setRoomNumber(room.getRoomNumber());
-        response.setFloor(room.getFloor());
-        response.setCapacity(room.getCapacity());
-        response.setOccupiedBeds(room.getOccupiedBeds());
-        response.setRent(room.getRent());
-        response.setStatus(room.getStatus());
-        response.setType(room.getType() != null ? room.getType() : "SINGLE");
-        response.setSecurityDeposit(room.getSecurityDeposit() != null ? room.getSecurityDeposit() : BigDecimal.ZERO);
-        response.setDescription(room.getDescription());
-        response.setCreatedAt(room.getCreatedAt());
-        response.setUpdatedAt(room.getUpdatedAt());
+        res.setRoomNumber(room.getRoomNumber());
+        res.setFloor(room.getFloor());
+        res.setCapacity(room.getCapacity());
+        res.setOccupiedBeds(room.getOccupiedBeds());
+        res.setRent(room.getRent());
+        res.setStatus(room.getStatus());
+        res.setType(room.getType());
+        res.setSecurityDeposit(room.getSecurityDeposit());
+        res.setDescription(room.getDescription());
+        res.setCreatedAt(room.getCreatedAt());
+        res.setUpdatedAt(room.getUpdatedAt());
 
-        // Parse amenities
-        if (room.getAmenities() != null && !room.getAmenities().isBlank()) {
-            response.setAmenities(Arrays.stream(room.getAmenities().split("[,;]"))
-                    .map(String::trim)
-                    .filter(s -> !s.isEmpty())
-                    .toList());
+        if (room.getAmenities() != null && !room.getAmenities().trim().isEmpty()) {
+            res.setAmenities(Arrays.asList(room.getAmenities().split(",")));
+        } else {
+            res.setAmenities(Collections.emptyList());
         }
 
-        // Parse images
-        if (room.getImages() != null && !room.getImages().isBlank()) {
-            response.setImages(Arrays.stream(room.getImages().split("[,\n]"))
-                    .map(String::trim)
-                    .filter(s -> !s.isEmpty())
-                    .toList());
+        if (room.getImages() != null && !room.getImages().trim().isEmpty()) {
+            res.setImages(Arrays.asList(room.getImages().split(",")));
+        } else {
+            res.setImages(Collections.emptyList());
         }
 
-        return response;
+        return res;
     }
 
     public Long getId() {
@@ -103,27 +96,27 @@ public class RoomResponse {
         this.roomNumber = roomNumber;
     }
 
-    public Integer getFloor() {
+    public int getFloor() {
         return floor;
     }
 
-    public void setFloor(Integer floor) {
+    public void setFloor(int floor) {
         this.floor = floor;
     }
 
-    public Integer getCapacity() {
+    public int getCapacity() {
         return capacity;
     }
 
-    public void setCapacity(Integer capacity) {
+    public void setCapacity(int capacity) {
         this.capacity = capacity;
     }
 
-    public Integer getOccupiedBeds() {
+    public int getOccupiedBeds() {
         return occupiedBeds;
     }
 
-    public void setOccupiedBeds(Integer occupiedBeds) {
+    public void setOccupiedBeds(int occupiedBeds) {
         this.occupiedBeds = occupiedBeds;
     }
 

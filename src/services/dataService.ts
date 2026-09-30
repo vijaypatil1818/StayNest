@@ -1131,16 +1131,64 @@ class DataService {
   }
 
   // Invoices & Rent Payments
+  public setInvoices(invoices: RentInvoice[], notify = false): void {
+    const seenIds = new Set<string>();
+    const deduplicated: RentInvoice[] = [];
+    for (const inv of invoices) {
+      if (!inv || !inv.id) continue;
+      if (!seenIds.has(inv.id)) {
+        seenIds.add(inv.id);
+        deduplicated.push(inv);
+      }
+    }
+    this.setStorage(STORAGE_KEYS.INVOICES, deduplicated, notify);
+  }
+
   public getInvoices(tenantId?: string): RentInvoice[] {
     const invoices = this.getStorage<RentInvoice[]>(STORAGE_KEYS.INVOICES, INITIAL_INVOICES);
     if (tenantId) {
-      return invoices.filter((i) => i.tenantId === tenantId);
+      const cleanTenantId = tenantId.toString();
+      const numTenant = cleanTenantId.replace(/^usr-/, '');
+      return invoices.filter(
+        (i) =>
+          i.tenantId === cleanTenantId ||
+          i.tenantId === `usr-${numTenant}` ||
+          i.tenantId === numTenant
+      );
     }
     return invoices;
   }
 
   public getInvoiceById(id: string): RentInvoice | undefined {
-    return this.getInvoices().find((i) => i.id === id);
+    const cleanId = id.toString();
+    const numPart = cleanId.replace(/^inv-/, '');
+    return this.getInvoices().find(
+      (i) => i.id === cleanId || i.id === `inv-${numPart}` || i.id === numPart
+    );
+  }
+
+  public updateInvoice(id: string, updates: Partial<RentInvoice>): RentInvoice | undefined {
+    const invoices = this.getInvoices();
+    const cleanId = id.toString();
+    const numPart = cleanId.replace(/^inv-/, '');
+    const idx = invoices.findIndex(
+      (i) => i.id === cleanId || i.id === `inv-${numPart}` || i.id === numPart
+    );
+    if (idx !== -1) {
+      invoices[idx] = { ...invoices[idx], ...updates };
+      this.setStorage(STORAGE_KEYS.INVOICES, invoices);
+      return invoices[idx];
+    }
+    return undefined;
+  }
+
+  public deleteInvoice(id: string): void {
+    const cleanId = id.toString();
+    const numPart = cleanId.replace(/^inv-/, '');
+    const invoices = this.getInvoices().filter(
+      (i) => i.id !== cleanId && i.id !== `inv-${numPart}` && i.id !== numPart
+    );
+    this.setStorage(STORAGE_KEYS.INVOICES, invoices);
   }
 
   public addInvoice(invoice: RentInvoice): void {

@@ -1,190 +1,129 @@
 package com.staynest.entity;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * Represents a monthly rent invoice for a tenant.
- *
- * Maps to the {@code rent_payments} table (V4 migration).
- * Mirrors the frontend {@code RentInvoice} interface defined in {@code src/types/index.ts}.
- *
- * <p>Field mapping from frontend type:
- * <pre>
- *   tenantId         -> tenant (FK)
- *   pgId             -> pg (FK)
- *   roomId           -> room (FK)
- *   month            -> billingMonth
- *   year             -> billingYear
- *   rentAmount       -> rentAmount
- *   maintenanceAmount-> maintenanceAmount
- *   electricityAmount-> electricityAmount
- *   totalAmount      -> totalAmount
- *   paidAmount       -> paidAmount
- *   pendingAmount    -> pendingAmount
- *   dueDate          -> dueDate
- *   paidDate         -> paidDate
- *   paymentMethod    -> paymentMethod
- *   transactionRef   -> transactionRef
- *   status           -> paymentStatus
- * </pre>
- */
 @Entity
-@Table(
-    name = "rent_payments",
-    uniqueConstraints = {
-        @UniqueConstraint(
-            name = "idx_rent_unique_invoice",
-            columnNames = {"tenant_id", "billing_month", "billing_year"}
-        )
-    }
-)
+@Table(name = "rent_payments")
 public class RentPayment {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // ---- Core relationships ----
+    @Column(name = "invoice_number", nullable = false, unique = true, length = 50)
+    private String invoiceNumber;
 
-    @NotNull(message = "Tenant is required")
-    @ManyToOne(fetch = FetchType.EAGER)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "tenant_id", nullable = false)
     private User tenant;
 
-    @NotNull(message = "Booking is required")
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "booking_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "booking_id")
     private Booking booking;
 
-    @NotNull(message = "PG property is required")
-    @ManyToOne(fetch = FetchType.EAGER)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "pg_id", nullable = false)
     private PgProperty pg;
 
-    @NotNull(message = "Room is required")
-    @ManyToOne(fetch = FetchType.EAGER)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "room_id", nullable = false)
     private Room room;
 
-    // ---- Billing period ----
+    @Column(name = "billing_month", nullable = false)
+    private Integer billingMonth;
 
-    @NotBlank(message = "Billing month is required")
-    @Size(max = 20)
-    @Column(name = "billing_month", nullable = false, length = 20)
-    private String billingMonth;
-
-    @NotNull(message = "Billing year is required")
-    @Min(value = 2020, message = "Billing year must be 2020 or later")
     @Column(name = "billing_year", nullable = false)
     private Integer billingYear;
 
-    // ---- Amount breakdown ----
-
-    @NotNull(message = "Rent amount is required")
-    @DecimalMin(value = "0.00", message = "Rent amount cannot be negative")
     @Column(name = "rent_amount", nullable = false, precision = 10, scale = 2)
-    private BigDecimal rentAmount = BigDecimal.ZERO;
+    private BigDecimal rentAmount;
 
-    @NotNull(message = "Maintenance amount is required")
-    @DecimalMin(value = "0.00", message = "Maintenance amount cannot be negative")
-    @Column(name = "maintenance_amount", nullable = false, precision = 10, scale = 2)
+    @Column(name = "maintenance_amount", precision = 10, scale = 2)
     private BigDecimal maintenanceAmount = BigDecimal.ZERO;
 
-    @NotNull(message = "Electricity amount is required")
-    @DecimalMin(value = "0.00", message = "Electricity amount cannot be negative")
-    @Column(name = "electricity_amount", nullable = false, precision = 10, scale = 2)
+    @Column(name = "electricity_amount", precision = 10, scale = 2)
     private BigDecimal electricityAmount = BigDecimal.ZERO;
 
-    @NotNull(message = "Total amount is required")
-    @DecimalMin(value = "0.00", message = "Total amount cannot be negative")
     @Column(name = "total_amount", nullable = false, precision = 10, scale = 2)
-    private BigDecimal totalAmount = BigDecimal.ZERO;
+    private BigDecimal totalAmount;
 
-    @NotNull(message = "Paid amount is required")
-    @DecimalMin(value = "0.00", message = "Paid amount cannot be negative")
-    @Column(name = "paid_amount", nullable = false, precision = 10, scale = 2)
+    @Column(name = "paid_amount", precision = 10, scale = 2)
     private BigDecimal paidAmount = BigDecimal.ZERO;
 
-    @NotNull(message = "Pending amount is required")
-    @DecimalMin(value = "0.00", message = "Pending amount cannot be negative")
     @Column(name = "pending_amount", nullable = false, precision = 10, scale = 2)
-    private BigDecimal pendingAmount = BigDecimal.ZERO;
+    private BigDecimal pendingAmount;
 
-    // ---- Dates ----
-
-    @NotNull(message = "Due date is required")
     @Column(name = "due_date", nullable = false)
     private LocalDate dueDate;
 
     @Column(name = "paid_date")
     private LocalDate paidDate;
 
-    // ---- Payment info ----
-
-    @NotNull(message = "Payment status is required")
     @Enumerated(EnumType.STRING)
-    @Column(name = "payment_status", nullable = false, length = 20)
-    private PaymentStatus paymentStatus = PaymentStatus.PENDING;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "payment_method", length = 20)
+    @Column(name = "payment_method", length = 50)
     private PaymentMethod paymentMethod;
 
-    @Size(max = 100)
-    @Column(name = "transaction_ref", length = 100)
-    private String transactionRef;
+    @Column(name = "transaction_reference", length = 100)
+    private String transactionReference;
 
-    // ---- Timestamps ----
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 50)
+    private PaymentStatus status = PaymentStatus.PENDING;
 
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(columnDefinition = "TEXT")
+    private String notes;
+
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @UpdateTimestamp
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at")
     private LocalDateTime updatedAt;
-
-    // ---- Constructors ----
 
     public RentPayment() {
     }
 
-    /**
-     * Convenience constructor for creating a new pending rent invoice.
-     */
-    public RentPayment(User tenant, Booking booking, PgProperty pg, Room room,
-                       String billingMonth, Integer billingYear,
-                       BigDecimal rentAmount, BigDecimal maintenanceAmount,
-                       BigDecimal electricityAmount, BigDecimal totalAmount,
-                       LocalDate dueDate) {
-        this.tenant = tenant;
-        this.booking = booking;
-        this.pg = pg;
-        this.room = room;
-        this.billingMonth = billingMonth;
-        this.billingYear = billingYear;
-        this.rentAmount = rentAmount != null ? rentAmount : BigDecimal.ZERO;
-        this.maintenanceAmount = maintenanceAmount != null ? maintenanceAmount : BigDecimal.ZERO;
-        this.electricityAmount = electricityAmount != null ? electricityAmount : BigDecimal.ZERO;
-        this.totalAmount = totalAmount != null ? totalAmount : BigDecimal.ZERO;
-        this.paidAmount = BigDecimal.ZERO;
-        this.pendingAmount = this.totalAmount;
-        this.dueDate = dueDate;
-        this.paymentStatus = PaymentStatus.PENDING;
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now();
+        recalculateAmountsAndStatus();
     }
 
-    // ---- Getters and Setters ----
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+        recalculateAmountsAndStatus();
+    }
+
+    public void recalculateAmountsAndStatus() {
+        BigDecimal rent = this.rentAmount != null ? this.rentAmount : BigDecimal.ZERO;
+        BigDecimal maint = this.maintenanceAmount != null ? this.maintenanceAmount : BigDecimal.ZERO;
+        BigDecimal elec = this.electricityAmount != null ? this.electricityAmount : BigDecimal.ZERO;
+        this.totalAmount = rent.add(maint).add(elec);
+
+        if (this.paidAmount == null) {
+            this.paidAmount = BigDecimal.ZERO;
+        }
+
+        this.pendingAmount = this.totalAmount.subtract(this.paidAmount).max(BigDecimal.ZERO);
+
+        if (this.status != PaymentStatus.CANCELLED) {
+            if (this.paidAmount.compareTo(BigDecimal.ZERO) > 0 && this.pendingAmount.compareTo(BigDecimal.ZERO) == 0) {
+                this.status = PaymentStatus.PAID;
+            } else if (this.paidAmount.compareTo(BigDecimal.ZERO) > 0 && this.pendingAmount.compareTo(BigDecimal.ZERO) > 0) {
+                this.status = PaymentStatus.PARTIALLY_PAID;
+            } else if (this.status == null || this.status == PaymentStatus.PENDING || this.status == PaymentStatus.OVERDUE) {
+                if (this.dueDate != null && LocalDate.now().isAfter(this.dueDate)) {
+                    this.status = PaymentStatus.OVERDUE;
+                } else {
+                    this.status = PaymentStatus.PENDING;
+                }
+            }
+        }
+    }
 
     public Long getId() {
         return id;
@@ -192,6 +131,14 @@ public class RentPayment {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public String getInvoiceNumber() {
+        return invoiceNumber;
+    }
+
+    public void setInvoiceNumber(String invoiceNumber) {
+        this.invoiceNumber = invoiceNumber;
     }
 
     public User getTenant() {
@@ -226,11 +173,11 @@ public class RentPayment {
         this.room = room;
     }
 
-    public String getBillingMonth() {
+    public Integer getBillingMonth() {
         return billingMonth;
     }
 
-    public void setBillingMonth(String billingMonth) {
+    public void setBillingMonth(Integer billingMonth) {
         this.billingMonth = billingMonth;
     }
 
@@ -306,14 +253,6 @@ public class RentPayment {
         this.paidDate = paidDate;
     }
 
-    public PaymentStatus getPaymentStatus() {
-        return paymentStatus;
-    }
-
-    public void setPaymentStatus(PaymentStatus paymentStatus) {
-        this.paymentStatus = paymentStatus;
-    }
-
     public PaymentMethod getPaymentMethod() {
         return paymentMethod;
     }
@@ -322,12 +261,28 @@ public class RentPayment {
         this.paymentMethod = paymentMethod;
     }
 
-    public String getTransactionRef() {
-        return transactionRef;
+    public String getTransactionReference() {
+        return transactionReference;
     }
 
-    public void setTransactionRef(String transactionRef) {
-        this.transactionRef = transactionRef;
+    public void setTransactionReference(String transactionReference) {
+        this.transactionReference = transactionReference;
+    }
+
+    public PaymentStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(PaymentStatus status) {
+        this.status = status;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
     }
 
     public LocalDateTime getCreatedAt() {
@@ -344,27 +299,5 @@ public class RentPayment {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
-    }
-
-    // ---- Convenience transient accessors ----
-
-    @Transient
-    public Long getTenantId() {
-        return tenant != null ? tenant.getId() : null;
-    }
-
-    @Transient
-    public Long getBookingId() {
-        return booking != null ? booking.getId() : null;
-    }
-
-    @Transient
-    public Long getPgId() {
-        return pg != null ? pg.getId() : null;
-    }
-
-    @Transient
-    public Long getRoomId() {
-        return room != null ? room.getId() : null;
     }
 }

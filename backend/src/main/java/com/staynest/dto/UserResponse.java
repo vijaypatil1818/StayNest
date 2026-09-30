@@ -4,7 +4,6 @@ import com.staynest.entity.User;
 import com.staynest.entity.UserRole;
 
 public class UserResponse {
-
     private Long id;
     private String name;
     private String email;
@@ -24,13 +23,7 @@ public class UserResponse {
 
     public static UserResponse fromEntity(User user) {
         if (user == null) return null;
-        return new UserResponse(
-                user.getId(),
-                user.getName(),
-                user.getEmail(),
-                user.getPhone(),
-                user.getRole()
-        );
+        return new UserResponse(user.getId(), user.getName(), user.getEmail(), user.getPhone(), user.getRole());
     }
 
     public Long getId() {

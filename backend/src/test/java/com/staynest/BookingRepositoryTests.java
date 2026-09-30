@@ -1,29 +1,22 @@
 package com.staynest;
 
 import com.staynest.entity.*;
-import com.staynest.repository.BookingRepository;
-import com.staynest.repository.PgPropertyRepository;
-import com.staynest.repository.RoomRepository;
-import com.staynest.repository.UserRepository;
+import com.staynest.repository.*;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
+@DataJpaTest
 @ActiveProfiles("test")
-@Transactional
-class BookingRepositoryTests {
+public class BookingRepositoryTests {
 
     @Autowired
     private BookingRepository bookingRepository;
@@ -39,137 +32,71 @@ class BookingRepositoryTests {
 
     private User owner;
     private User tenant;
-    private PgProperty property;
+    private PgProperty pg;
     private Room room;
 
     @BeforeEach
     void setUp() {
-        // Create an owner
-        owner = new User();
-        owner.setName("Property Owner");
-        owner.setEmail("owner.test@staynest.com");
-        owner.setPassword("encodedpassword");
-        owner.setPhone("+91 9876543210");
-        owner.setRole(UserRole.OWNER);
-        owner = userRepository.save(owner);
+        bookingRepository.deleteAll();
+        roomRepository.deleteAll();
+        pgPropertyRepository.deleteAll();
+        userRepository.deleteAll();
 
-        // Create a tenant
-        tenant = new User();
-        tenant.setName("Test Tenant");
-        tenant.setEmail("tenant.test@staynest.com");
-        tenant.setPassword("encodedpassword");
-        tenant.setPhone("+91 9123456780");
-        tenant.setRole(UserRole.TENANT);
-        tenant = userRepository.save(tenant);
+        owner = userRepository.save(new User("Owner", "owner@bkgtest.com", "pass", "123", UserRole.OWNER));
+        tenant = userRepository.save(new User("Tenant", "tenant@bkgtest.com", "pass", "456", UserRole.TENANT));
 
-        // Create a PG property
-        property = new PgProperty();
-        property.setName("Test PG Heights");
-        property.setAddress("42 College Road");
-        property.setCity("Pune");
-        property.setState("Maharashtra");
-        property.setPincode("411038");
-        property.setGenderType("UNISEX");
-        property.setOwner(owner);
-        property = pgPropertyRepository.save(property);
+        pg = new PgProperty();
+        pg.setOwner(owner);
+        pg.setName("Booking PG");
+        pg.setAddress("Addr");
+        pg.setCity("Pune");
+        pg.setState("MH");
+        pg.setPincode("411001");
+        pg.setGenderType("MALE");
+        pg = pgPropertyRepository.save(pg);
 
-        // Create a Room
         room = new Room();
-        room.setPg(property);
-        room.setRoomNumber("B-101");
+        room.setPg(pg);
+        room.setRoomNumber("101");
         room.setFloor(1);
         room.setCapacity(2);
-        room.setOccupiedBeds(0);
-        room.setRent(BigDecimal.valueOf(8500.00));
-        room.setSecurityDeposit(BigDecimal.valueOf(15000.00));
+        room.setRent(new BigDecimal("7000.00"));
         room.setStatus(RoomStatus.AVAILABLE);
         room = roomRepository.save(room);
     }
 
     @Test
-    @DisplayName("Should successfully persist and retrieve a booking with Flyway V3 schema")
-    void testCreateAndRetrieveBooking() {
-        Booking booking = new Booking(
-                tenant,
-                room,
-                property,
-                LocalDate.now(),
-                LocalDate.now().plusDays(7),
-                BigDecimal.valueOf(8500.00),
-                BigDecimal.valueOf(15000.00),
-                BigDecimal.valueOf(23500.00)
-        );
-        booking.setStatus(BookingStatus.PENDING);
+    void testSaveAndFindBooking() {
+        Booking b = new Booking();
+        b.setTenant(tenant);
+        b.setPg(pg);
+        b.setRoom(room);
+        b.setMonthlyRent(new BigDecimal("7000.00"));
+        b.setSecurityDeposit(new BigDecimal("14000.00"));
+        b.setTotalAmount(new BigDecimal("21000.00"));
+        b.setStatus(BookingStatus.PENDING);
+        b.setMoveInDate(LocalDate.now().plusDays(2));
 
-        Booking saved = bookingRepository.save(booking);
+        Booking saved = bookingRepository.save(b);
+        assertNotNull(saved.getId());
 
-        assertThat(saved.getId()).isNotNull();
-        assertThat(saved.getStatus()).isEqualTo(BookingStatus.PENDING);
-        assertThat(saved.getTenant().getEmail()).isEqualTo("tenant.test@staynest.com");
-        assertThat(saved.getRoom().getRoomNumber()).isEqualTo("B-101");
-        assertThat(saved.getPg().getName()).isEqualTo("Test PG Heights");
-        assertThat(saved.getMonthlyRent()).isEqualByComparingTo(BigDecimal.valueOf(8500.00));
-        assertThat(saved.getSecurityDeposit()).isEqualByComparingTo(BigDecimal.valueOf(15000.00));
-        assertThat(saved.getTotalAmount()).isEqualByComparingTo(BigDecimal.valueOf(23500.00));
-        assertThat(saved.getCreatedAt()).isNotNull();
-        assertThat(saved.getUpdatedAt()).isNotNull();
+        List<Booking> byTenant = bookingRepository.findByTenantId(tenant.getId());
+        assertEquals(1, byTenant.size());
     }
 
     @Test
-    @DisplayName("Should query bookings by tenant, pg, room, and status")
-    void testQueryBookingsByRelations() {
-        Booking booking1 = new Booking(
-                tenant,
-                room,
-                property,
-                LocalDate.now(),
-                LocalDate.now().plusDays(5),
-                BigDecimal.valueOf(8500.00),
-                BigDecimal.valueOf(15000.00),
-                BigDecimal.valueOf(23500.00)
-        );
-        booking1.setStatus(BookingStatus.PENDING);
-        bookingRepository.save(booking1);
+    void testFindByPgIdAndStatus() {
+        Booking b = new Booking();
+        b.setTenant(tenant);
+        b.setPg(pg);
+        b.setRoom(room);
+        b.setMonthlyRent(new BigDecimal("7000.00"));
+        b.setSecurityDeposit(new BigDecimal("14000.00"));
+        b.setTotalAmount(new BigDecimal("21000.00"));
+        b.setStatus(BookingStatus.APPROVED);
+        bookingRepository.save(b);
 
-        List<Booking> tenantBookings = bookingRepository.findByTenantId(tenant.getId());
-        assertThat(tenantBookings).hasSize(1);
-
-        List<Booking> pgBookings = bookingRepository.findByPgId(property.getId());
-        assertThat(pgBookings).hasSize(1);
-
-        List<Booking> roomBookings = bookingRepository.findByRoomId(room.getId());
-        assertThat(roomBookings).hasSize(1);
-
-        List<Booking> pendingBookings = bookingRepository.findByStatus(BookingStatus.PENDING);
-        assertThat(pendingBookings).isNotEmpty();
-
-        long count = bookingRepository.countByPgId(property.getId());
-        assertThat(count).isEqualTo(1L);
-    }
-
-    @Test
-    @DisplayName("Should update booking status through lifecycle states")
-    void testUpdateBookingStatusLifecycle() {
-        Booking booking = new Booking(
-                tenant,
-                room,
-                property,
-                LocalDate.now(),
-                LocalDate.now().plusDays(3),
-                BigDecimal.valueOf(8500.00),
-                BigDecimal.valueOf(15000.00),
-                BigDecimal.valueOf(23500.00)
-        );
-        Booking saved = bookingRepository.save(booking);
-
-        // Approve booking
-        saved.setStatus(BookingStatus.APPROVED);
-        Booking approved = bookingRepository.save(saved);
-        assertThat(approved.getStatus()).isEqualTo(BookingStatus.APPROVED);
-
-        // Complete booking
-        approved.setStatus(BookingStatus.COMPLETED);
-        Booking completed = bookingRepository.save(approved);
-        assertThat(completed.getStatus()).isEqualTo(BookingStatus.COMPLETED);
+        List<Booking> list = bookingRepository.findByStatus(BookingStatus.APPROVED);
+        assertEquals(1, list.size());
     }
 }

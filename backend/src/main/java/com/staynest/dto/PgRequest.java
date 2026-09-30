@@ -1,61 +1,41 @@
 package com.staynest.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
-
-import java.util.ArrayList;
 import java.util.List;
 
 public class PgRequest {
 
-    @NotBlank(message = "PG name is required")
-    @Size(min = 2, max = 150, message = "PG name must be between 2 and 150 characters")
+    @NotBlank(message = "Name is required")
     private String name;
 
     private String description;
 
     @NotBlank(message = "Address is required")
-    @Size(max = 255, message = "Address cannot exceed 255 characters")
     private String address;
 
     @NotBlank(message = "City is required")
-    @Size(max = 80, message = "City cannot exceed 80 characters")
     private String city;
 
     @NotBlank(message = "State is required")
-    @Size(max = 80, message = "State cannot exceed 80 characters")
     private String state;
 
     @NotBlank(message = "Pincode is required")
-    @Size(max = 10, message = "Pincode cannot exceed 10 characters")
     private String pincode;
 
-    @NotBlank(message = "Gender accommodation type is required (MALE, FEMALE, UNISEX)")
+    @NotBlank(message = "Gender type is required")
     private String genderType;
 
-    private List<String> amenities = new ArrayList<>();
+    private List<String> amenities;
     private String tagline;
     private String contactNumber;
-    private List<String> rules = new ArrayList<>();
-    private List<String> images = new ArrayList<>();
+    private List<String> rules;
+    private List<String> images;
     private String checkInTime;
     private String checkOutTime;
     private String status;
     private Long ownerId;
 
     public PgRequest() {
-    }
-
-    public PgRequest(String name, String description, String address, String city, String state,
-                     String pincode, String genderType, List<String> amenities) {
-        this.name = name;
-        this.description = description;
-        this.address = address;
-        this.city = city;
-        this.state = state;
-        this.pincode = pincode;
-        this.genderType = genderType;
-        this.amenities = amenities;
     }
 
     public String getName() {

@@ -1,7 +1,6 @@
 package com.staynest.dto;
 
 public class AuthResponse {
-
     private String token;
     private UserResponse user;
 

@@ -1,18 +1,18 @@
--- ==============================================================
--- StayNest V2 Migration: PG & Room Schema Enhancements
--- Adds supporting attributes for richer PG and Room presentations
--- ==============================================================
-
-ALTER TABLE pgs ADD COLUMN tagline VARCHAR(255);
-ALTER TABLE pgs ADD COLUMN contact_number VARCHAR(20);
-ALTER TABLE pgs ADD COLUMN rules TEXT;
-ALTER TABLE pgs ADD COLUMN images TEXT;
-ALTER TABLE pgs ADD COLUMN check_in_time VARCHAR(20);
-ALTER TABLE pgs ADD COLUMN check_out_time VARCHAR(20);
-ALTER TABLE pgs ADD COLUMN status VARCHAR(20) DEFAULT 'ACTIVE';
-
-ALTER TABLE rooms ADD COLUMN type VARCHAR(30) DEFAULT 'SINGLE';
-ALTER TABLE rooms ADD COLUMN security_deposit DECIMAL(10, 2) DEFAULT 0.00;
-ALTER TABLE rooms ADD COLUMN amenities TEXT;
-ALTER TABLE rooms ADD COLUMN images TEXT;
-ALTER TABLE rooms ADD COLUMN description TEXT;
+CREATE TABLE rooms (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    pg_id BIGINT NOT NULL,
+    room_number VARCHAR(50) NOT NULL,
+    floor INT NOT NULL,
+    capacity INT NOT NULL,
+    occupied_beds INT DEFAULT 0,
+    rent DECIMAL(10,2) NOT NULL,
+    status VARCHAR(30) DEFAULT 'AVAILABLE',
+    type VARCHAR(30) DEFAULT 'double',
+    security_deposit DECIMAL(10,2) DEFAULT 0,
+    amenities TEXT,
+    images TEXT,
+    description TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (pg_id) REFERENCES pg_properties(id) ON DELETE CASCADE
+);

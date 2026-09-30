@@ -1,17 +1,13 @@
 package com.staynest.dto;
 
 import com.staynest.entity.PgProperty;
-import com.staynest.entity.Room;
-import com.staynest.entity.RoomStatus;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 public class PgResponse {
-
     private Long id;
     private String name;
     private String description;
@@ -20,11 +16,11 @@ public class PgResponse {
     private String state;
     private String pincode;
     private String genderType;
-    private List<String> amenities = new ArrayList<>();
+    private List<String> amenities;
     private String tagline;
     private String contactNumber;
-    private List<String> rules = new ArrayList<>();
-    private List<String> images = new ArrayList<>();
+    private List<String> rules;
+    private List<String> images;
     private String checkInTime;
     private String checkOutTime;
     private String status;
@@ -41,80 +37,47 @@ public class PgResponse {
 
     public static PgResponse fromEntity(PgProperty pg) {
         if (pg == null) return null;
-
-        PgResponse response = new PgResponse();
-        response.setId(pg.getId());
-        response.setName(pg.getName());
-        response.setDescription(pg.getDescription());
-        response.setAddress(pg.getAddress());
-        response.setCity(pg.getCity());
-        response.setState(pg.getState());
-        response.setPincode(pg.getPincode());
-        response.setGenderType(pg.getGenderType());
-        response.setTagline(pg.getTagline());
-        response.setContactNumber(pg.getContactNumber());
-        response.setCheckInTime(pg.getCheckInTime());
-        response.setCheckOutTime(pg.getCheckOutTime());
-        response.setStatus(pg.getStatus());
-        response.setCreatedAt(pg.getCreatedAt());
-        response.setUpdatedAt(pg.getUpdatedAt());
+        PgResponse res = new PgResponse();
+        res.setId(pg.getId());
+        res.setName(pg.getName());
+        res.setDescription(pg.getDescription());
+        res.setAddress(pg.getAddress());
+        res.setCity(pg.getCity());
+        res.setState(pg.getState());
+        res.setPincode(pg.getPincode());
+        res.setGenderType(pg.getGenderType());
+        res.setTagline(pg.getTagline());
+        res.setContactNumber(pg.getContactNumber());
+        res.setCheckInTime(pg.getCheckInTime());
+        res.setCheckOutTime(pg.getCheckOutTime());
+        res.setStatus(pg.getStatus());
+        res.setCreatedAt(pg.getCreatedAt());
+        res.setUpdatedAt(pg.getUpdatedAt());
 
         if (pg.getOwner() != null) {
-            response.setOwner(UserSummaryResponse.fromEntity(pg.getOwner()));
+            res.setOwner(UserSummaryResponse.fromEntity(pg.getOwner()));
         }
 
-        // Amenities parsing (stored as comma-delimited or json)
-        if (pg.getAmenities() != null && !pg.getAmenities().isBlank()) {
-            response.setAmenities(Arrays.stream(pg.getAmenities().split(","))
-                    .map(String::trim)
-                    .filter(s -> !s.isEmpty())
-                    .toList());
-        }
-
-        // Rules parsing (separated by newline or delimiter)
-        if (pg.getRules() != null && !pg.getRules().isBlank()) {
-            response.setRules(Arrays.stream(pg.getRules().split("[\n;]"))
-                    .map(String::trim)
-                    .filter(s -> !s.isEmpty())
-                    .toList());
-        }
-
-        // Images parsing (separated by comma or newline)
-        if (pg.getImages() != null && !pg.getImages().isBlank()) {
-            response.setImages(Arrays.stream(pg.getImages().split("[,\n]"))
-                    .map(String::trim)
-                    .filter(s -> !s.isEmpty())
-                    .toList());
-        }
-
-        // Room summary calculations
-        if (pg.getRooms() != null && !pg.getRooms().isEmpty()) {
-            response.setTotalRooms(pg.getRooms().size());
-            int occupied = 0;
-            BigDecimal minRent = null;
-
-            for (Room room : pg.getRooms()) {
-                if (room.getStatus() == RoomStatus.OCCUPIED) {
-                    occupied++;
-                }
-                if (room.getRent() != null) {
-                    if (minRent == null || room.getRent().compareTo(minRent) < 0) {
-                        minRent = room.getRent();
-                    }
-                }
-            }
-
-            response.setOccupiedRooms(occupied);
-            response.setAvailableRooms(Math.max(0, pg.getRooms().size() - occupied));
-            response.setStartingPrice(minRent != null ? minRent : BigDecimal.valueOf(6000));
+        if (pg.getAmenities() != null && !pg.getAmenities().trim().isEmpty()) {
+            res.setAmenities(Arrays.asList(pg.getAmenities().split(",")));
         } else {
-            response.setTotalRooms(0);
-            response.setOccupiedRooms(0);
-            response.setAvailableRooms(0);
-            response.setStartingPrice(BigDecimal.valueOf(6000));
+            res.setAmenities(Collections.emptyList());
         }
 
-        return response;
+        if (pg.getRules() != null && !pg.getRules().trim().isEmpty()) {
+            res.setRules(Arrays.asList(pg.getRules().split("\n")));
+        } else {
+            res.setRules(Collections.emptyList());
+        }
+
+        if (pg.getImages() != null && !pg.getImages().trim().isEmpty()) {
+            res.setImages(Arrays.asList(pg.getImages().split(",")));
+        } else {
+            res.setImages(Collections.emptyList());
+        }
+
+        res.setStartingPrice(BigDecimal.valueOf(7500));
+        return res;
     }
 
     public Long getId() {

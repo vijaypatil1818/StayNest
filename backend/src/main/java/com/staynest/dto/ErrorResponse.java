@@ -6,26 +6,23 @@ import java.util.List;
 public class ErrorResponse {
     private int status;
     private String message;
+    private List<String> details;
     private LocalDateTime timestamp;
-    private String path;
-    private List<String> errors;
 
     public ErrorResponse() {
         this.timestamp = LocalDateTime.now();
     }
 
-    public ErrorResponse(int status, String message, String path) {
+    public ErrorResponse(int status, String message) {
         this.status = status;
         this.message = message;
-        this.path = path;
         this.timestamp = LocalDateTime.now();
     }
 
-    public ErrorResponse(int status, String message, String path, List<String> errors) {
+    public ErrorResponse(int status, String message, List<String> details) {
         this.status = status;
         this.message = message;
-        this.path = path;
-        this.errors = errors;
+        this.details = details;
         this.timestamp = LocalDateTime.now();
     }
 
@@ -45,27 +42,19 @@ public class ErrorResponse {
         this.message = message;
     }
 
+    public List<String> getDetails() {
+        return details;
+    }
+
+    public void setDetails(List<String> details) {
+        this.details = details;
+    }
+
     public LocalDateTime getTimestamp() {
         return timestamp;
     }
 
     public void setTimestamp(LocalDateTime timestamp) {
         this.timestamp = timestamp;
-    }
-
-    public String getPath() {
-        return path;
-    }
-
-    public void setPath(String path) {
-        this.path = path;
-    }
-
-    public List<String> getErrors() {
-        return errors;
-    }
-
-    public void setErrors(List<String> errors) {
-        this.errors = errors;
     }
 }

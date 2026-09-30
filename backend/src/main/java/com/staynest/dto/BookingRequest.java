@@ -1,46 +1,32 @@
 package com.staynest.dto;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public class BookingRequest {
 
-    @NotNull(message = "PG Property ID is required")
+    @NotNull(message = "PG ID is required")
     private Long pgId;
 
     @NotNull(message = "Room ID is required")
     private Long roomId;
 
-    // Optional: Only ADMIN may specify a target tenant; for TENANT users, authenticated JWT user is always used.
     private Long tenantId;
-
-    @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate bookingDate;
 
-    @NotNull(message = "Move-in date is required")
-    @JsonFormat(pattern = "yyyy-MM-dd")
+    @NotNull(message = "Move in date is required")
     private LocalDate moveInDate;
 
-    @DecimalMin(value = "0.00", message = "Monthly rent cannot be negative")
+    @NotNull(message = "Monthly rent is required")
     private BigDecimal monthlyRent;
 
-    @DecimalMin(value = "0.00", message = "Security deposit cannot be negative")
+    @NotNull(message = "Security deposit is required")
     private BigDecimal securityDeposit;
 
-    @DecimalMin(value = "0.00", message = "Total amount cannot be negative")
     private BigDecimal totalAmount;
 
     public BookingRequest() {
-    }
-
-    public BookingRequest(Long pgId, Long roomId, LocalDate moveInDate) {
-        this.pgId = pgId;
-        this.roomId = roomId;
-        this.moveInDate = moveInDate;
     }
 
     public Long getPgId() {

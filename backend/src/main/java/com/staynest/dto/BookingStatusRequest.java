@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotNull;
 
 public class BookingStatusRequest {
 
-    @NotNull(message = "Booking status is required")
+    @NotNull(message = "Status is required")
     private BookingStatus status;
 
     private String reason;
@@ -13,8 +13,9 @@ public class BookingStatusRequest {
     public BookingStatusRequest() {
     }
 
-    public BookingStatusRequest(BookingStatus status) {
+    public BookingStatusRequest(BookingStatus status, String reason) {
         this.status = status;
+        this.reason = reason;
     }
 
     public BookingStatus getStatus() {

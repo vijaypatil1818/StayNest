@@ -1,63 +1,42 @@
 package com.staynest.entity;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "rooms", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"pg_id", "room_number"})
-})
+@Table(name = "rooms")
 public class Room {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotNull(message = "Associated PG property is required")
-    @ManyToOne(fetch = FetchType.EAGER)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "pg_id", nullable = false)
     private PgProperty pg;
 
-    @NotBlank(message = "Room number is required")
-    @Size(max = 30)
-    @Column(name = "room_number", nullable = false, length = 30)
+    @Column(name = "room_number", nullable = false, length = 50)
     private String roomNumber;
 
-    @NotNull(message = "Floor level is required")
     @Column(nullable = false)
-    private Integer floor = 1;
+    private int floor;
 
-    @NotNull(message = "Bed capacity is required")
-    @Min(value = 1, message = "Capacity must be at least 1")
     @Column(nullable = false)
-    private Integer capacity = 1;
+    private int capacity;
 
-    @NotNull(message = "Occupied beds count is required")
-    @Min(value = 0, message = "Occupied beds cannot be negative")
-    @Column(name = "occupied_beds", nullable = false)
-    private Integer occupiedBeds = 0;
+    @Column(name = "occupied_beds")
+    private int occupiedBeds = 0;
 
-    @NotNull(message = "Monthly rent is required")
-    @DecimalMin(value = "0.00", message = "Rent must be greater than or equal to zero")
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal rent;
 
-    @NotNull(message = "Room status is required")
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private RoomStatus status = RoomStatus.AVAILABLE;
 
     @Column(length = 30)
-    private String type = "SINGLE";
+    private String type = "double";
 
     @Column(name = "security_deposit", precision = 10, scale = 2)
     private BigDecimal securityDeposit = BigDecimal.ZERO;
@@ -71,29 +50,26 @@ public class Room {
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @UpdateTimestamp
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
     public Room() {
     }
 
-    public Room(PgProperty pg, String roomNumber, Integer floor, Integer capacity,
-                Integer occupiedBeds, BigDecimal rent, RoomStatus status) {
-        this.pg = pg;
-        this.roomNumber = roomNumber;
-        this.floor = floor;
-        this.capacity = capacity;
-        this.occupiedBeds = occupiedBeds;
-        this.rent = rent;
-        this.status = status;
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now();
     }
 
-    // Getters and Setters
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
+
     public Long getId() {
         return id;
     }
@@ -118,27 +94,27 @@ public class Room {
         this.roomNumber = roomNumber;
     }
 
-    public Integer getFloor() {
+    public int getFloor() {
         return floor;
     }
 
-    public void setFloor(Integer floor) {
+    public void setFloor(int floor) {
         this.floor = floor;
     }
 
-    public Integer getCapacity() {
+    public int getCapacity() {
         return capacity;
     }
 
-    public void setCapacity(Integer capacity) {
+    public void setCapacity(int capacity) {
         this.capacity = capacity;
     }
 
-    public Integer getOccupiedBeds() {
+    public int getOccupiedBeds() {
         return occupiedBeds;
     }
 
-    public void setOccupiedBeds(Integer occupiedBeds) {
+    public void setOccupiedBeds(int occupiedBeds) {
         this.occupiedBeds = occupiedBeds;
     }
 

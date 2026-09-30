@@ -8,11 +8,11 @@ import com.staynest.entity.User;
 import com.staynest.exception.ResourceNotFoundException;
 import com.staynest.exception.UserAlreadyExistsException;
 import com.staynest.repository.UserRepository;
+import com.staynest.security.CustomUserDetailsService;
 import com.staynest.security.JwtService;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,13 +24,13 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
-    private final UserDetailsService userDetailsService;
+    private final CustomUserDetailsService userDetailsService;
 
     public AuthService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        AuthenticationManager authenticationManager,
-                       UserDetailsService userDetailsService) {
+                       CustomUserDetailsService userDetailsService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -41,50 +41,43 @@ public class AuthService {
     @Transactional
     public AuthResponse register(RegisterRequest request) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
-
         if (userRepository.existsByEmail(normalizedEmail)) {
-            throw new UserAlreadyExistsException("Email '" + normalizedEmail + "' is already registered");
+            throw new UserAlreadyExistsException("User with email " + normalizedEmail + " already exists");
         }
 
         User user = new User(
                 request.getName().trim(),
                 normalizedEmail,
                 passwordEncoder.encode(request.getPassword()),
-                request.getPhone().trim(),
+                request.getPhone(),
                 request.getRole()
         );
-
         User savedUser = userRepository.save(user);
 
         UserDetails userDetails = userDetailsService.loadUserByUsername(savedUser.getEmail());
-        String token = jwtService.generateToken(userDetails, savedUser.getId(), savedUser.getRole());
+        String token = jwtService.generateToken(userDetails);
 
         return new AuthResponse(token, UserResponse.fromEntity(savedUser));
     }
 
-    @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
-
-        // This will authenticate credentials or throw BadCredentialsException (handled as 401)
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(normalizedEmail, request.getPassword())
         );
 
         User user = userRepository.findByEmail(normalizedEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + normalizedEmail));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        UserDetails userDetails = userDetailsService.loadUserByUsername(normalizedEmail);
-        String token = jwtService.generateToken(userDetails, user.getId(), user.getRole());
+        UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
+        String token = jwtService.generateToken(userDetails);
 
         return new AuthResponse(token, UserResponse.fromEntity(user));
     }
 
-    @Transactional(readOnly = true)
     public UserResponse getCurrentUser(String email) {
-        String normalizedEmail = email.trim().toLowerCase();
-        User user = userRepository.findByEmail(normalizedEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + normalizedEmail));
+        User user = userRepository.findByEmail(email.trim().toLowerCase())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + email));
         return UserResponse.fromEntity(user);
     }
 }

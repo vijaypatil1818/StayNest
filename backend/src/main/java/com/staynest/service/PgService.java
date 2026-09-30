@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Locale;
+import java.util.stream.Collectors;
 
 @Service
 public class PgService {
@@ -26,157 +26,132 @@ public class PgService {
         this.userRepository = userRepository;
     }
 
-    @Transactional(readOnly = true)
     public List<PgResponse> getAllPgs(String city, String genderType, String search, Long ownerId) {
-        List<PgProperty> properties = pgRepository.findAll();
+        List<PgProperty> list;
+        if (city != null && !city.trim().isEmpty()) {
+            list = pgRepository.findByCityIgnoreCase(city.trim());
+        } else if (ownerId != null) {
+            list = pgRepository.findByOwnerId(ownerId);
+        } else {
+            list = pgRepository.findAll();
+        }
 
-        return properties.stream()
-                .filter(pg -> {
-                    if (city != null && !city.isBlank() && !city.equalsIgnoreCase("all")) {
-                        if (!pg.getCity().equalsIgnoreCase(city.trim())) {
-                            return false;
-                        }
-                    }
-                    if (genderType != null && !genderType.isBlank() && !genderType.equalsIgnoreCase("all")) {
-                        if (!pg.getGenderType().equalsIgnoreCase(genderType.trim())) {
-                            return false;
-                        }
-                    }
-                    if (ownerId != null) {
-                        if (pg.getOwner() == null || !pg.getOwner().getId().equals(ownerId)) {
-                            return false;
-                        }
-                    }
-                    if (search != null && !search.isBlank()) {
-                        String q = search.trim().toLowerCase(Locale.ROOT);
-                        boolean matchesName = pg.getName() != null && pg.getName().toLowerCase(Locale.ROOT).contains(q);
-                        boolean matchesAddress = pg.getAddress() != null && pg.getAddress().toLowerCase(Locale.ROOT).contains(q);
-                        boolean matchesCity = pg.getCity() != null && pg.getCity().toLowerCase(Locale.ROOT).contains(q);
-                        if (!matchesName && !matchesAddress && !matchesCity) {
-                            return false;
-                        }
-                    }
-                    return true;
-                })
-                .map(PgResponse::fromEntity)
-                .toList();
+        if (genderType != null && !genderType.trim().isEmpty()) {
+            String gt = genderType.trim().toLowerCase();
+            list = list.stream()
+                    .filter(p -> p.getGenderType().toLowerCase().equals(gt))
+                    .collect(Collectors.toList());
+        }
+
+        if (search != null && !search.trim().isEmpty()) {
+            String q = search.trim().toLowerCase();
+            list = list.stream()
+                    .filter(p -> p.getName().toLowerCase().contains(q) ||
+                            p.getCity().toLowerCase().contains(q) ||
+                            p.getAddress().toLowerCase().contains(q))
+                    .collect(Collectors.toList());
+        }
+
+        return list.stream().map(PgResponse::fromEntity).collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
     public PgResponse getPgById(Long id) {
         PgProperty pg = pgRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("PG property not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("PG not found with id: " + id));
         return PgResponse.fromEntity(pg);
     }
 
     @Transactional
-    public PgResponse createPg(PgRequest request, String currentUserEmail) {
-        User currentUser = userRepository.findByEmail(currentUserEmail.trim().toLowerCase())
-                .orElseThrow(() -> new ResourceNotFoundException("Authenticated user not found: " + currentUserEmail));
+    public PgResponse createPg(PgRequest request, String userEmail) {
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
-        // Determine property owner
-        User propertyOwner = currentUser;
-        if (currentUser.getRole() == UserRole.ADMIN && request.getOwnerId() != null) {
-            propertyOwner = userRepository.findById(request.getOwnerId())
-                    .orElse(currentUser);
+        User owner = user;
+        if (user.getRole() == UserRole.ADMIN && request.getOwnerId() != null) {
+            owner = userRepository.findById(request.getOwnerId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Owner not found with id: " + request.getOwnerId()));
         }
 
-        String normalizedGender = normalizeGenderType(request.getGenderType());
-
         PgProperty pg = new PgProperty();
-        pg.setOwner(propertyOwner);
+        pg.setOwner(owner);
         pg.setName(request.getName().trim());
         pg.setDescription(request.getDescription());
         pg.setAddress(request.getAddress().trim());
         pg.setCity(request.getCity().trim());
         pg.setState(request.getState().trim());
         pg.setPincode(request.getPincode().trim());
-        pg.setGenderType(normalizedGender);
+        pg.setGenderType(request.getGenderType().trim().toUpperCase());
+        pg.setTagline(request.getTagline());
+        pg.setContactNumber(request.getContactNumber());
+        pg.setCheckInTime(request.getCheckInTime());
+        pg.setCheckOutTime(request.getCheckOutTime());
+        pg.setStatus(request.getStatus() != null ? request.getStatus().toUpperCase() : "ACTIVE");
 
-        if (request.getAmenities() != null && !request.getAmenities().isEmpty()) {
+        if (request.getAmenities() != null) {
             pg.setAmenities(String.join(",", request.getAmenities()));
         }
-        pg.setTagline(request.getTagline());
-        pg.setContactNumber(request.getContactNumber() != null ? request.getContactNumber() : propertyOwner.getPhone());
-        if (request.getRules() != null && !request.getRules().isEmpty()) {
+        if (request.getRules() != null) {
             pg.setRules(String.join("\n", request.getRules()));
         }
-        if (request.getImages() != null && !request.getImages().isEmpty()) {
+        if (request.getImages() != null) {
             pg.setImages(String.join(",", request.getImages()));
         }
-        pg.setCheckInTime(request.getCheckInTime() != null ? request.getCheckInTime() : "10:00 AM");
-        pg.setCheckOutTime(request.getCheckOutTime() != null ? request.getCheckOutTime() : "11:00 AM");
-        pg.setStatus(request.getStatus() != null ? request.getStatus() : "ACTIVE");
 
         PgProperty saved = pgRepository.save(pg);
         return PgResponse.fromEntity(saved);
     }
 
     @Transactional
-    public PgResponse updatePg(Long id, PgRequest request, String currentUserEmail) {
+    public PgResponse updatePg(Long id, PgRequest request, String userEmail) {
         PgProperty pg = pgRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("PG property not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("PG not found with id: " + id));
 
-        User currentUser = userRepository.findByEmail(currentUserEmail.trim().toLowerCase())
-                .orElseThrow(() -> new ResourceNotFoundException("Authenticated user not found: " + currentUserEmail));
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
-        // Verify Ownership: ADMIN can edit any PG; OWNER can only edit their own
-        if (currentUser.getRole() != UserRole.ADMIN) {
-            if (pg.getOwner() == null || !pg.getOwner().getId().equals(currentUser.getId())) {
-                throw new AccessDeniedException("You do not have permission to modify this PG property");
-            }
+        if (user.getRole() != UserRole.ADMIN && !pg.getOwner().getId().equals(user.getId())) {
+            throw new AccessDeniedException("You are not allowed to update this PG property");
         }
 
-        pg.setName(request.getName().trim());
-        pg.setDescription(request.getDescription());
-        pg.setAddress(request.getAddress().trim());
-        pg.setCity(request.getCity().trim());
-        pg.setState(request.getState().trim());
-        pg.setPincode(request.getPincode().trim());
-        if (request.getGenderType() != null && !request.getGenderType().isBlank()) {
-            pg.setGenderType(normalizeGenderType(request.getGenderType()));
-        }
+        if (request.getName() != null) pg.setName(request.getName().trim());
+        if (request.getDescription() != null) pg.setDescription(request.getDescription());
+        if (request.getAddress() != null) pg.setAddress(request.getAddress().trim());
+        if (request.getCity() != null) pg.setCity(request.getCity().trim());
+        if (request.getState() != null) pg.setState(request.getState().trim());
+        if (request.getPincode() != null) pg.setPincode(request.getPincode().trim());
+        if (request.getGenderType() != null) pg.setGenderType(request.getGenderType().trim().toUpperCase());
+        if (request.getTagline() != null) pg.setTagline(request.getTagline());
+        if (request.getContactNumber() != null) pg.setContactNumber(request.getContactNumber());
+        if (request.getCheckInTime() != null) pg.setCheckInTime(request.getCheckInTime());
+        if (request.getCheckOutTime() != null) pg.setCheckOutTime(request.getCheckOutTime());
+        if (request.getStatus() != null) pg.setStatus(request.getStatus().toUpperCase());
+
         if (request.getAmenities() != null) {
             pg.setAmenities(String.join(",", request.getAmenities()));
         }
-        if (request.getTagline() != null) pg.setTagline(request.getTagline());
-        if (request.getContactNumber() != null) pg.setContactNumber(request.getContactNumber());
-        if (request.getRules() != null) pg.setRules(String.join("\n", request.getRules()));
-        if (request.getImages() != null) pg.setImages(String.join(",", request.getImages()));
-        if (request.getCheckInTime() != null) pg.setCheckInTime(request.getCheckInTime());
-        if (request.getCheckOutTime() != null) pg.setCheckOutTime(request.getCheckOutTime());
-        if (request.getStatus() != null) pg.setStatus(request.getStatus());
+        if (request.getRules() != null) {
+            pg.setRules(String.join("\n", request.getRules()));
+        }
+        if (request.getImages() != null) {
+            pg.setImages(String.join(",", request.getImages()));
+        }
 
         PgProperty updated = pgRepository.save(pg);
         return PgResponse.fromEntity(updated);
     }
 
     @Transactional
-    public void deletePg(Long id, String currentUserEmail) {
+    public void deletePg(Long id, String userEmail) {
         PgProperty pg = pgRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("PG property not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("PG not found with id: " + id));
 
-        User currentUser = userRepository.findByEmail(currentUserEmail.trim().toLowerCase())
-                .orElseThrow(() -> new ResourceNotFoundException("Authenticated user not found: " + currentUserEmail));
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
-        // Verify Ownership: ADMIN can delete any PG; OWNER can only delete their own
-        if (currentUser.getRole() != UserRole.ADMIN) {
-            if (pg.getOwner() == null || !pg.getOwner().getId().equals(currentUser.getId())) {
-                throw new AccessDeniedException("You do not have permission to delete this PG property");
-            }
+        if (user.getRole() != UserRole.ADMIN && !pg.getOwner().getId().equals(user.getId())) {
+            throw new AccessDeniedException("You are not allowed to delete this PG property");
         }
 
         pgRepository.delete(pg);
-    }
-
-    private String normalizeGenderType(String genderType) {
-        if (genderType == null || genderType.isBlank()) {
-            return "UNISEX";
-        }
-        String upper = genderType.trim().toUpperCase(Locale.ROOT);
-        if (upper.equals("MALE") || upper.equals("FEMALE") || upper.equals("UNISEX")) {
-            return upper;
-        }
-        throw new IllegalArgumentException("Invalid gender accommodation type: '" + genderType + "'. Allowed: MALE, FEMALE, UNISEX");
     }
 }
