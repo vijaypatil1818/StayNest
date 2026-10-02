@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { RentInvoice } from '../../types';
-import { dataService } from '../../services/dataService';
-import { QrCode, CreditCard, Building2, CheckCircle2, ShieldCheck, ArrowRight, Loader2 } from 'lucide-react';
+import { rentPaymentService } from '../../services/rentPaymentService';
+import { QrCode, CreditCard, Building2, CheckCircle2, ShieldCheck, ArrowRight, Loader2, AlertCircle } from 'lucide-react';
 
 interface PaymentModalProps {
   isOpen: boolean;
@@ -26,32 +26,42 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [completedInvoice, setCompletedInvoice] = useState<RentInvoice | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   if (!invoice) return null;
 
-  const handlePay = () => {
+  const handlePay = async () => {
     setIsProcessing(true);
-    setTimeout(() => {
-      const txRef =
-        method === 'UPI'
-          ? `UPI/${Math.floor(100000000000 + Math.random() * 900000000000)}/AXIS`
-          : method === 'Card'
-          ? `CARD/TXN${Math.floor(100000 + Math.random() * 900000)}`
-          : `NETB/${Math.floor(10000000 + Math.random() * 90000000)}/${bank.substring(0, 4).toUpperCase()}`;
+    setErrorMessage(null);
 
-      const updated = dataService.payInvoice(invoice.id, invoice.pendingAmount, method, txRef);
+    const txRef =
+      method === 'UPI'
+        ? `UPI/${Math.floor(100000000000 + Math.random() * 900000000000)}/AXIS`
+        : method === 'Card'
+        ? `CARD/TXN${Math.floor(100000 + Math.random() * 900000)}`
+        : `NETB/${Math.floor(10000000 + Math.random() * 90000000)}/${bank.substring(0, 4).toUpperCase()}`;
+
+    try {
+      const updated = await rentPaymentService.recordPayment(invoice.id, {
+        amount: invoice.pendingAmount,
+        paymentMethod: method,
+        transactionRef: txRef,
+      });
+
       setIsProcessing(false);
       setIsSuccess(true);
-      if (updated) {
-        setCompletedInvoice(updated);
-        if (onPaymentSuccess) onPaymentSuccess(updated);
-      }
-    }, 1400);
+      setCompletedInvoice(updated);
+      if (onPaymentSuccess) onPaymentSuccess(updated);
+    } catch (err: any) {
+      setIsProcessing(false);
+      setErrorMessage(err.message || 'Payment processing failed. Please try again.');
+    }
   };
 
   const handleResetAndClose = () => {
     setIsSuccess(false);
     setIsProcessing(false);
+    setErrorMessage(null);
     onClose();
   };
 
