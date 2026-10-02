@@ -42,9 +42,21 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ isOpen, onClose, inv
             <div className="text-right">
               <p className="font-mono font-bold text-slate-900 text-sm">{invoice.invoiceNumber}</p>
               <p className="text-slate-500 mt-0.5">Date: {invoice.paidDate || new Date().toISOString().split('T')[0]}</p>
-              <p className="text-emerald-600 font-semibold flex items-center justify-end gap-1 mt-1">
-                <CheckCircle className="w-3.5 h-3.5" /> PAID
-              </p>
+              <div className="flex items-center justify-end gap-1 mt-1">
+                {invoice.status === 'paid' ? (
+                  <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                    <CheckCircle className="w-3.5 h-3.5" /> PAID
+                  </span>
+                ) : invoice.status === 'partially_paid' ? (
+                  <span className="text-indigo-600 font-semibold flex items-center gap-1">
+                    <CheckCircle className="w-3.5 h-3.5" /> PARTIALLY PAID
+                  </span>
+                ) : invoice.status === 'overdue' ? (
+                  <span className="text-rose-600 font-semibold">OVERDUE</span>
+                ) : (
+                  <span className="text-amber-600 font-semibold">PENDING</span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -92,11 +104,27 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ isOpen, onClose, inv
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-slate-200 font-bold text-slate-900">
-                <td className="py-3 text-sm" colSpan={2}>Total Amount Paid</td>
-                <td className="py-3 text-right text-base text-indigo-600 font-mono">
+                <td className="py-2.5 text-xs" colSpan={2}>Total Invoiced Amount</td>
+                <td className="py-2.5 text-right text-sm text-slate-800 font-mono">
                   ₹{invoice.totalAmount.toLocaleString('en-IN')}.00
                 </td>
               </tr>
+              {invoice.paidAmount > 0 && (
+                <tr className="font-bold text-emerald-700">
+                  <td className="py-1 text-xs" colSpan={2}>Total Amount Paid</td>
+                  <td className="py-1 text-right text-sm font-mono">
+                    ₹{invoice.paidAmount.toLocaleString('en-IN')}.00
+                  </td>
+                </tr>
+              )}
+              {invoice.pendingAmount > 0 && (
+                <tr className="font-bold text-amber-700">
+                  <td className="py-1 text-xs" colSpan={2}>Remaining Balance Due</td>
+                  <td className="py-1 text-right text-sm font-mono">
+                    ₹{invoice.pendingAmount.toLocaleString('en-IN')}.00
+                  </td>
+                </tr>
+              )}
             </tfoot>
           </table>
 

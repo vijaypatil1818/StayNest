@@ -16,6 +16,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { useAuth } from '../../context/AuthContext';
 import { dataService } from '../../services/dataService';
 import { bookingService } from '../../services/bookingService';
+import { rentPaymentService } from '../../services/rentPaymentService';
 import { RentInvoice, Complaint, Booking } from '../../types';
 import { PaymentModal } from '../../components/modals/PaymentModal';
 import { ReceiptModal } from '../../components/modals/ReceiptModal';
@@ -44,7 +45,12 @@ export const TenantDashboard: React.FC<TenantDashboardProps> = ({ onNavigate }) 
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
 
   const loadData = async () => {
-    setInvoices(dataService.getInvoices(currentUser?.id));
+    try {
+      const invList = await rentPaymentService.getAll({ tenantId: currentUser?.id });
+      setInvoices(invList);
+    } catch {
+      setInvoices(dataService.getInvoices(currentUser?.id));
+    }
     setComplaints(dataService.getComplaints(currentUser?.id));
     try {
       const bList = await bookingService.getAll({ tenantId: currentUser?.id });
@@ -58,8 +64,11 @@ export const TenantDashboard: React.FC<TenantDashboardProps> = ({ onNavigate }) 
     loadData();
   }, [currentUser]);
 
-  const pendingInvoice = invoices.find((i) => i.status === 'pending' || i.status === 'overdue');
-  const pendingAmount = pendingInvoice ? pendingInvoice.pendingAmount : 0;
+  const pendingInvoices = invoices.filter(
+    (i) => i.status === 'pending' || i.status === 'overdue' || i.status === 'partially_paid'
+  );
+  const pendingInvoice = pendingInvoices[0] || null;
+  const pendingAmount = pendingInvoices.reduce((acc, inv) => acc + (inv.pendingAmount || 0), 0);
   const activeComplaintsCount = complaints.filter((c) => c.status !== 'closed').length;
 
   const currentRoom = dataService.getRooms().find((r) => r.roomNumber === 'A-203') || dataService.getRooms()[0];
@@ -259,7 +268,7 @@ export const TenantDashboard: React.FC<TenantDashboardProps> = ({ onNavigate }) 
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {inv.status === 'paid' ? (
+                  {inv.paidAmount > 0 && (
                     <button
                       onClick={() => {
                         setSelectedInvoiceForReceipt(inv);
@@ -270,7 +279,8 @@ export const TenantDashboard: React.FC<TenantDashboardProps> = ({ onNavigate }) 
                       <Receipt className="w-3.5 h-3.5 text-emerald-600" />
                       <span>Receipt</span>
                     </button>
-                  ) : (
+                  )}
+                  {inv.status !== 'paid' && (
                     <button
                       onClick={() => {
                         setSelectedInvoiceForPay(inv);
@@ -278,7 +288,7 @@ export const TenantDashboard: React.FC<TenantDashboardProps> = ({ onNavigate }) 
                       }}
                       className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-xs"
                     >
-                      Pay Now
+                      {inv.status === 'partially_paid' ? 'Pay Due' : 'Pay Now'}
                     </button>
                   )}
                 </div>

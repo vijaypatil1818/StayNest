@@ -1131,6 +1131,31 @@ class DataService {
   }
 
   // Invoices & Rent Payments
+  public setInvoices(invoices: RentInvoice[], notify = false): void {
+    const seenIds = new Set<string>();
+    const seenComposite = new Set<string>();
+    const deduplicated: RentInvoice[] = [];
+    for (const inv of invoices) {
+      if (!inv || !inv.id) continue;
+      const compositeKey = `${inv.tenantId || ''}_${inv.month || ''}_${inv.year || ''}`;
+      if (!seenIds.has(inv.id) && (compositeKey === '__' || !seenComposite.has(compositeKey))) {
+        seenIds.add(inv.id);
+        if (compositeKey !== '__') seenComposite.add(compositeKey);
+        deduplicated.push(inv);
+      }
+    }
+    this.setStorage(STORAGE_KEYS.INVOICES, deduplicated, notify);
+  }
+
+  public deleteInvoice(id: string, notify = false): void {
+    const cleanId = id.toString();
+    const numId = cleanId.replace(/^(inv|rp)-/i, '');
+    const invoices = this.getInvoices().filter(
+      (i) => i.id !== cleanId && i.id !== `inv-${numId}` && i.id !== `rp-${numId}`
+    );
+    this.setStorage(STORAGE_KEYS.INVOICES, invoices, notify);
+  }
+
   public getInvoices(tenantId?: string): RentInvoice[] {
     const invoices = this.getStorage<RentInvoice[]>(STORAGE_KEYS.INVOICES, INITIAL_INVOICES);
     if (tenantId) {
@@ -1140,7 +1165,11 @@ class DataService {
   }
 
   public getInvoiceById(id: string): RentInvoice | undefined {
-    return this.getInvoices().find((i) => i.id === id);
+    const cleanId = id.toString();
+    const numId = cleanId.replace(/^(inv|rp)-/i, '');
+    return this.getInvoices().find(
+      (i) => i.id === cleanId || i.id === `inv-${numId}` || i.id === `rp-${numId}`
+    );
   }
 
   public setInvoices(invoices: RentInvoice[], notify = false): void {
@@ -1167,8 +1196,17 @@ public deleteInvoice(id: string, notify = true): void {
 
   public addInvoice(invoice: RentInvoice): void {
     const invoices = this.getInvoices();
-    invoices.unshift(invoice);
-    this.setStorage(STORAGE_KEYS.INVOICES, invoices);
+    const existingIndex = invoices.findIndex(
+      (i) =>
+        i.id === invoice.id ||
+        (i.tenantId === invoice.tenantId && i.month === invoice.month && i.year === invoice.year)
+    );
+    if (existingIndex >= 0) {
+      invoices[existingIndex] = invoice;
+    } else {
+      invoices.unshift(invoice);
+    }
+    this.setStorage(STORAGE_KEYS.INVOICES, invoices, false);
 
     this.addNotification({
       id: `notif-${Date.now()}`,
@@ -1189,7 +1227,11 @@ public deleteInvoice(id: string, notify = true): void {
     ref: string
   ): RentInvoice | undefined {
     const invoices = this.getInvoices();
-    const idx = invoices.findIndex((i) => i.id === id);
+    const cleanId = id.toString();
+    const numId = cleanId.replace(/^(inv|rp)-/i, '');
+    const idx = invoices.findIndex(
+      (i) => i.id === cleanId || i.id === `inv-${numId}` || i.id === `rp-${numId}`
+    );
     if (idx !== -1) {
       const inv = invoices[idx];
       inv.paidAmount = (inv.paidAmount || 0) + amount;
@@ -1199,7 +1241,7 @@ public deleteInvoice(id: string, notify = true): void {
       inv.transactionRef = ref;
       inv.status = inv.pendingAmount === 0 ? 'paid' : 'partially_paid';
 
-      this.setStorage(STORAGE_KEYS.INVOICES, invoices);
+      this.setStorage(STORAGE_KEYS.INVOICES, invoices, false);
 
       // Notify tenant
       this.addNotification({

@@ -97,7 +97,7 @@ export function mapBackendRentPaymentToInvoice(dto: BackendRentPaymentResponse):
     const pm = dto.paymentMethod.toUpperCase();
     if (pm === 'UPI') paymentMethod = 'UPI';
     else if (pm === 'CARD') paymentMethod = 'Card';
-    else if (pm === 'NETBANKING') paymentMethod = 'NetBanking';
+    else if (pm === 'NETBANKING' || pm === 'NET_BANKING') paymentMethod = 'NetBanking';
     else if (pm === 'CASH') paymentMethod = 'Cash';
   }
 
@@ -195,10 +195,12 @@ class RentPaymentService {
     }
   ): Promise<RentInvoice> {
     const numId = parseRentPaymentNumericId(id);
-    const methodUpper = payment.paymentMethod.toUpperCase().replace(/\s+/g, '');
-    const validMethod = ['UPI', 'CARD', 'NETBANKING', 'CASH'].includes(methodUpper)
-      ? methodUpper
-      : 'UPI';
+    const methodUpper = payment.paymentMethod.toUpperCase().replace(/[\s_-]/g, '');
+    let validMethod = 'UPI';
+    if (methodUpper === 'CARD') validMethod = 'CARD';
+    else if (methodUpper === 'NETBANKING') validMethod = 'NET_BANKING';
+    else if (methodUpper === 'CASH') validMethod = 'CASH';
+    else validMethod = 'UPI';
 
     const payload: BackendRecordPaymentRequest = {
       amount: Number(payment.amount),
@@ -243,14 +245,31 @@ class RentPaymentService {
     data: BackendPaymentStatusRequest
   ): Promise<RentInvoice> {
     const numId = parseRentPaymentNumericId(id);
+    let validMethod: string | undefined = undefined;
+    if (data.paymentMethod) {
+      const methodUpper = data.paymentMethod.toUpperCase().replace(/[\s_-]/g, '');
+      if (methodUpper === 'CARD') validMethod = 'CARD';
+      else if (methodUpper === 'NETBANKING') validMethod = 'NET_BANKING';
+      else if (methodUpper === 'CASH') validMethod = 'CASH';
+      else validMethod = 'UPI';
+    }
+
+    const payload: BackendPaymentStatusRequest = {
+      status: data.status.toUpperCase(),
+      paymentMethod: validMethod,
+      transactionRef: data.transactionRef,
+      paidAmount: data.paidAmount,
+      paidDate: data.paidDate,
+    };
+
     const res = await apiClient.patch<BackendRentPaymentResponse>(
       `/api/v1/rent-payments/${numId}/status`,
-      data
+      payload
     );
     const mapped = mapBackendRentPaymentToInvoice(res);
     // Update local cache
     const existing = dataService.getInvoices().map((inv) => (inv.id === mapped.id ? mapped : inv));
-    dataService.setInvoices(existing, true);
+    dataService.setInvoices(existing, false);
     return mapped;
   }
 
@@ -260,7 +279,7 @@ class RentPaymentService {
   public async delete(id: string | number): Promise<void> {
     const numId = parseRentPaymentNumericId(id);
     await apiClient.delete<void>(`/api/v1/rent-payments/${numId}`);
-    dataService.deleteInvoice(`inv-${numId}`);
+    dataService.deleteInvoice(numId.toString(), false);
   }
 
   /**

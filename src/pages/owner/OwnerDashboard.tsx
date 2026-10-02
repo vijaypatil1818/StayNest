@@ -16,6 +16,7 @@ import { StatCard } from '../../components/ui/StatCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { dataService } from '../../services/dataService';
 import { bookingService } from '../../services/bookingService';
+import { rentPaymentService } from '../../services/rentPaymentService';
 import { Booking, RentInvoice, Complaint } from '../../types';
 import {
   ResponsiveContainer,
@@ -40,7 +41,12 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({ onNavigate }) =>
   const [complaints, setComplaints] = useState<Complaint[]>([]);
 
   const loadData = async () => {
-    setInvoices(dataService.getInvoices());
+    try {
+      const invList = await rentPaymentService.getAll();
+      setInvoices(invList);
+    } catch {
+      setInvoices(dataService.getInvoices());
+    }
     setComplaints(dataService.getComplaints());
     try {
       const bList = await bookingService.getAll();
@@ -80,8 +86,9 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({ onNavigate }) =>
   const occupiedRooms = 82;
   const availableRooms = 13;
   const totalTenants = 82;
-  const monthlyRevenue = 684000;
-  const pendingRent = 17180;
+  const totalCollected = invoices.reduce((acc, inv) => acc + (inv.paidAmount || 0), 0);
+  const pendingRent = invoices.reduce((acc, inv) => acc + (inv.pendingAmount || 0), 0);
+  const overdueCount = invoices.filter((inv) => inv.status === 'overdue').length;
   const openComplaintsCount = complaints.filter((c) => c.status !== 'closed' && c.status !== 'resolved').length;
 
   const revenueData = [
@@ -142,9 +149,9 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({ onNavigate }) =>
           onClick={() => onNavigate('/owner/tenants')}
         />
         <StatCard
-          title="Monthly Rent Collection"
-          value={`₹${(monthlyRevenue / 100000).toFixed(2)}L`}
-          subtitle={`₹${pendingRent.toLocaleString('en-IN')} pending dues`}
+          title="Rent Collection"
+          value={totalCollected > 0 ? `₹${totalCollected.toLocaleString('en-IN')}` : '₹0'}
+          subtitle={`₹${pendingRent.toLocaleString('en-IN')} pending (${overdueCount} overdue)`}
           icon={CreditCard}
           colorScheme="emerald"
           onClick={() => onNavigate('/owner/rent')}

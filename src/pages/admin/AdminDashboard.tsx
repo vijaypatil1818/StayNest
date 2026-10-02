@@ -15,7 +15,8 @@ import { StatCard } from '../../components/ui/StatCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { dataService } from '../../services/dataService';
 import { bookingService } from '../../services/bookingService';
-import { Booking } from '../../types';
+import { rentPaymentService } from '../../services/rentPaymentService';
+import { Booking, RentInvoice } from '../../types';
 import {
   ResponsiveContainer,
   BarChart,
@@ -37,13 +38,18 @@ interface AdminDashboardProps {
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) => {
   const [timeFilter, setTimeFilter] = useState<'today' | 'week' | 'month' | 'year'>('month');
   const [bookings, setBookings] = useState<Booking[]>(() => dataService.getBookings());
+  const [invoices, setInvoices] = useState<RentInvoice[]>(() => dataService.getInvoices());
 
   useEffect(() => {
     bookingService.getAll().then(setBookings).catch(() => {});
+    rentPaymentService.getAll().then(setInvoices).catch(() => {});
   }, []);
 
-  const invoices = dataService.getInvoices();
   const complaints = dataService.getComplaints();
+
+  const totalCollected = invoices.reduce((acc, inv) => acc + (inv.paidAmount || 0), 0);
+  const totalPending = invoices.reduce((acc, inv) => acc + (inv.pendingAmount || 0), 0);
+  const overdueCount = invoices.filter((inv) => inv.status === 'overdue').length;
 
   // Revenue chart data
   const revenueData = [
@@ -131,12 +137,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           onClick={() => onNavigate('/admin/tenants')}
         />
         <StatCard
-          title="Monthly Revenue"
-          value="₹11,36,000"
-          subtitle="₹1,48,000 pending collection"
+          title="Rent Collected"
+          value={`₹${totalCollected.toLocaleString('en-IN')}`}
+          subtitle={`₹${totalPending.toLocaleString('en-IN')} pending • ${overdueCount} overdue`}
           icon={CreditCard}
           colorScheme="emerald"
-          trend={{ value: '12.1%', isPositive: true }}
+          trend={{ value: `${invoices.length} Invoices`, isPositive: true }}
           onClick={() => onNavigate('/admin/payments')}
         />
       </div>

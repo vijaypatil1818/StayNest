@@ -2,7 +2,18 @@ import React, { useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { RentInvoice } from '../../types';
 import { rentPaymentService } from '../../services/rentPaymentService';
-import { QrCode, CreditCard, Building2, CheckCircle2, ShieldCheck, ArrowRight, Loader2, AlertCircle } from 'lucide-react';
+import {
+  QrCode,
+  CreditCard,
+  Building2,
+  CheckCircle2,
+  ShieldCheck,
+  ArrowRight,
+  Loader2,
+  AlertCircle,
+  Banknote,
+} from 'lucide-react';
+import { StatusBadge } from '../ui/StatusBadge';
 
 interface PaymentModalProps {
   isOpen: boolean;
@@ -17,7 +28,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   invoice,
   onPaymentSuccess,
 }) => {
-  const [method, setMethod] = useState<'UPI' | 'Card' | 'NetBanking'>('UPI');
+  const [method, setMethod] = useState<'UPI' | 'Card' | 'NetBanking' | 'Cash'>('UPI');
   const [upiId, setUpiId] = useState('rahul.patil@okaxis');
   const [bank, setBank] = useState('HDFC Bank');
   const [cardNumber, setCardNumber] = useState('4532 •••• •••• 8920');
@@ -25,8 +36,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const [cardCvv, setCardCvv] = useState('883');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
-  const [completedInvoice, setCompletedInvoice] = useState<RentInvoice | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [completedInvoice, setCompletedInvoice] = useState<RentInvoice | null>(null);
 
   if (!invoice) return null;
 
@@ -69,125 +80,168 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={handleResetAndClose}
-      title={isSuccess ? 'Payment Successful!' : 'Secure Rent Checkout'}
+      title={isSuccess ? 'Payment Successful!' : 'Pay Rent'}
       subtitle={
         isSuccess
-          ? `Receipt #${completedInvoice?.invoiceNumber || invoice.invoiceNumber} generated`
+          ? `Receipt #${completedInvoice?.invoiceNumber || invoice.invoiceNumber}`
           : `Invoice #${invoice.invoiceNumber} • ${invoice.pgName} (${invoice.roomNumber})`
       }
       maxWidth="md"
     >
       {isSuccess ? (
         <div className="text-center py-4 space-y-4">
-          <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto ring-8 ring-emerald-50">
-            <CheckCircle2 className="w-9 h-9" />
+          <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-10 h-10" />
           </div>
 
           <div>
-            <h4 className="text-xl font-bold text-slate-900">
+            <h4 className="text-lg font-bold text-slate-900">
               ₹{invoice.pendingAmount.toLocaleString('en-IN')} Paid Successfully
             </h4>
             <p className="text-xs text-slate-500 mt-1">
-              Transaction Ref: <span className="font-mono font-medium text-slate-700">{completedInvoice?.transactionRef}</span>
+              Transaction Ref: <span className="font-mono font-medium">{completedInvoice?.transactionRef || 'N/A'}</span>
             </p>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200/70 rounded-xl p-4 text-left text-xs space-y-2 text-slate-600">
+          <div className="bg-slate-50 rounded-xl p-4 text-left text-xs space-y-2 border border-slate-100">
             <div className="flex justify-between">
-              <span>Paid For:</span>
+              <span className="text-slate-500">Paid For:</span>
               <span className="font-semibold text-slate-900">{invoice.month} {invoice.year} Rent</span>
             </div>
             <div className="flex justify-between">
-              <span>Tenant:</span>
+              <span className="text-slate-500">Tenant:</span>
               <span className="font-medium text-slate-900">{invoice.tenantName}</span>
             </div>
             <div className="flex justify-between">
-              <span>Room:</span>
+              <span className="text-slate-500">Room:</span>
               <span className="font-medium text-slate-900">{invoice.roomNumber} ({invoice.pgName})</span>
             </div>
             <div className="flex justify-between">
-              <span>Payment Mode:</span>
+              <span className="text-slate-500">Payment Mode:</span>
               <span className="font-medium text-slate-900">{method}</span>
+            </div>
+            <div className="flex justify-between border-t border-slate-200 pt-2">
+              <span className="text-slate-500">Remaining Balance:</span>
+              <span className={`font-bold ${(completedInvoice?.pendingAmount ?? 0) === 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                {(completedInvoice?.pendingAmount ?? 0) === 0
+                  ? 'Fully Paid (₹0 Due)'
+                  : `₹${(completedInvoice?.pendingAmount ?? 0).toLocaleString('en-IN')} Due`}
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">Status:</span>
+              <StatusBadge status={completedInvoice?.status || 'paid'} type="invoice" />
             </div>
           </div>
 
           <div className="flex items-center justify-center gap-2 text-xs text-emerald-700 font-medium">
             <ShieldCheck className="w-4 h-4" />
-            <span>Instant notification sent to PG Owner & Tenant Dashboard</span>
+            <span>Payment synchronized with StayNest Ledger</span>
           </div>
 
           <button
             onClick={handleResetAndClose}
-            className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors shadow-xs"
+            className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer"
           >
-            Done & Return to Invoices
+            Done
           </button>
         </div>
       ) : (
         <div className="space-y-5">
+          {errorMessage && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-start gap-2.5 text-xs text-red-700">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <p className="font-semibold">Payment Failed</p>
+                <p className="text-[11px] text-red-600 mt-0.5">{errorMessage}</p>
+              </div>
+            </div>
+          )}
+
           {/* Bill Summary */}
-          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2.5">
-            <div className="flex justify-between text-xs text-slate-500">
-              <span>Base Monthly Rent</span>
+          <div className="bg-slate-50 rounded-xl p-4 space-y-2 border border-slate-100 text-xs">
+            <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+              <span className="font-bold text-slate-900">Total Due</span>
+              <span className="font-extrabold text-base text-indigo-600">
+                ₹{invoice.pendingAmount.toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div className="flex justify-between text-slate-500">
+              <span>Rent</span>
               <span>₹{invoice.rentAmount.toLocaleString('en-IN')}</span>
             </div>
-            <div className="flex justify-between text-xs text-slate-500">
+            <div className="flex justify-between text-slate-500">
               <span>Maintenance Charges</span>
               <span>₹{invoice.maintenanceAmount.toLocaleString('en-IN')}</span>
             </div>
-            <div className="flex justify-between text-xs text-slate-500">
-              <span>Electricity & Utility</span>
+            <div className="flex justify-between text-slate-500">
+              <span>Electricity & Utilities</span>
               <span>₹{invoice.electricityAmount.toLocaleString('en-IN')}</span>
             </div>
-            <div className="pt-2 border-t border-slate-200 flex justify-between text-sm font-bold text-slate-900">
-              <span>Total Payable</span>
-              <span className="text-indigo-600">₹{invoice.pendingAmount.toLocaleString('en-IN')}</span>
-            </div>
+            {invoice.paidAmount > 0 && (
+              <div className="flex justify-between text-emerald-600 font-medium">
+                <span>Already Paid</span>
+                <span>- ₹{invoice.paidAmount.toLocaleString('en-IN')}</span>
+              </div>
+            )}
           </div>
 
           {/* Payment Method Selector */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-2 uppercase tracking-wider">
-              Choose Payment Method
+            <label className="block text-xs font-semibold text-slate-700 mb-2">
+              Select Payment Method
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-2">
               <button
                 type="button"
                 onClick={() => setMethod('UPI')}
-                className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-medium transition-all ${
+                className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
                   method === 'UPI'
                     ? 'border-indigo-600 bg-indigo-50/50 text-indigo-700 ring-2 ring-indigo-600/10'
                     : 'border-slate-200 hover:border-slate-300 text-slate-600'
                 }`}
               >
-                <QrCode className="w-5 h-5 mb-1.5" />
+                <QrCode className="w-4 h-4 mb-1" />
                 <span>UPI / QR</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setMethod('Card')}
-                className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-medium transition-all ${
+                className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
                   method === 'Card'
                     ? 'border-indigo-600 bg-indigo-50/50 text-indigo-700 ring-2 ring-indigo-600/10'
                     : 'border-slate-200 hover:border-slate-300 text-slate-600'
                 }`}
               >
-                <CreditCard className="w-5 h-5 mb-1.5" />
-                <span>Card (Debit/Credit)</span>
+                <CreditCard className="w-4 h-4 mb-1" />
+                <span>Card</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setMethod('NetBanking')}
-                className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-medium transition-all ${
+                className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
                   method === 'NetBanking'
                     ? 'border-indigo-600 bg-indigo-50/50 text-indigo-700 ring-2 ring-indigo-600/10'
                     : 'border-slate-200 hover:border-slate-300 text-slate-600'
                 }`}
               >
-                <Building2 className="w-5 h-5 mb-1.5" />
-                <span>Net Banking</span>
+                <Building2 className="w-4 h-4 mb-1" />
+                <span>NetBank</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMethod('Cash')}
+                className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
+                  method === 'Cash'
+                    ? 'border-indigo-600 bg-indigo-50/50 text-indigo-700 ring-2 ring-indigo-600/10'
+                    : 'border-slate-200 hover:border-slate-300 text-slate-600'
+                }`}
+              >
+                <Banknote className="w-4 h-4 mb-1" />
+                <span>Cash</span>
               </button>
             </div>
           </div>
@@ -203,13 +257,19 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 </div>
                 <div className="flex-1 text-xs">
                   <p className="font-semibold text-slate-800">Scan via GPay, PhonePe, Paytm</p>
-                  <p className="text-slate-500 mt-0.5">UPI ID: <span className="font-mono text-indigo-700">staynest@okhdfcbank</span></p>
-                  <span className="inline-block mt-1 text-[11px] text-emerald-600 font-medium">● 0% Convenience Fee</span>
+                  <p className="text-slate-500 mt-0.5">
+                    UPI VPA: <span className="font-mono text-indigo-700">staynest@okhdfcbank</span>
+                  </p>
+                  <span className="inline-block mt-1 text-[11px] text-emerald-600 font-medium">
+                    ● Zero Convenience Surcharge
+                  </span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Or Enter Your VPA / UPI ID</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Or Confirm Your VPA / UPI ID
+                </label>
                 <input
                   type="text"
                   value={upiId}
@@ -224,7 +284,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           {method === 'Card' && (
             <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3 text-xs">
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Card Number (Simulated)</label>
+                <label className="block font-medium text-slate-700 mb-1">Card Number</label>
                 <input
                   type="text"
                   value={cardNumber}
@@ -273,26 +333,35 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             </div>
           )}
 
+          {method === 'Cash' && (
+            <div className="p-4 bg-amber-50/50 border border-amber-200 rounded-xl space-y-1 text-xs">
+              <p className="font-semibold text-amber-900">Direct Cash Payment</p>
+              <p className="text-slate-600 text-[11px]">
+                Payment will be verified and acknowledged directly in the ledger with a cash receipt identifier.
+              </p>
+            </div>
+          )}
+
           {/* Secure disclaimer */}
           <div className="flex items-center gap-2 text-[11px] text-slate-500">
             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>256-bit SSL encrypted. 100% safe mock payment gateway for testing.</span>
+            <span>256-bit encrypted transaction connected to StayNest Spring Boot API</span>
           </div>
 
           {/* Submit Button */}
           <button
             onClick={handlePay}
             disabled={isProcessing}
-            className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
+            className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
           >
             {isProcessing ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Authorizing ₹{invoice.pendingAmount.toLocaleString('en-IN')}...</span>
+                <span>Processing Payment...</span>
               </>
             ) : (
               <>
-                <span>Pay ₹{invoice.pendingAmount.toLocaleString('en-IN')} via {method}</span>
+                <span>Confirm & Pay ₹{invoice.pendingAmount.toLocaleString('en-IN')} via {method}</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
