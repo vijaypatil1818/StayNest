@@ -1143,6 +1143,28 @@ class DataService {
     return this.getInvoices().find((i) => i.id === id);
   }
 
+  public setInvoices(invoices: RentInvoice[], notify = false): void {
+  const seenIds = new Set<string>();
+  const deduplicated: RentInvoice[] = [];
+
+  for (const inv of invoices) {
+    if (!inv || !inv.id) continue;
+
+    if (!seenIds.has(inv.id)) {
+      seenIds.add(inv.id);
+      deduplicated.push(inv);
+    }
+  }
+
+  this.setStorage(STORAGE_KEYS.INVOICES, deduplicated, notify);
+}
+
+public deleteInvoice(id: string, notify = true): void {
+  const invoices = this.getInvoices().filter((i) => i.id !== id);
+  this.setStorage(STORAGE_KEYS.INVOICES, invoices, notify);
+}
+
+
   public addInvoice(invoice: RentInvoice): void {
     const invoices = this.getInvoices();
     invoices.unshift(invoice);
