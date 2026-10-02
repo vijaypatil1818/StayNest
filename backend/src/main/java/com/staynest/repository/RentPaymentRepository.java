@@ -71,7 +71,7 @@ public interface RentPaymentRepository extends JpaRepository<RentPayment, Long> 
 
     // ---- Overdue detection (past due date and not fully paid) ----
 
-    @Query("SELECT r FROM RentPayment r WHERE r.dueDate < :today AND r.paymentStatus IN ('PENDING', 'PARTIALLY_PAID')")
+    @Query("SELECT r FROM RentPayment r WHERE r.dueDate < :today AND r.paymentStatus IN ('PENDING', 'PARTIALLY_PAID', 'OVERDUE')")
     List<RentPayment> findOverduePayments(@Param("today") LocalDate today);
 
     // ---- Aggregate queries for dashboard KPIs ----
