@@ -57,7 +57,19 @@ const AppContent: React.FC = () => {
     currentPath === '/pgs' ||
     currentPath.startsWith('/pg/');
 
+  // Everything that is not a public route needs a session. Without this the
+  // dashboards render for anyone who types the hash directly.
+  useEffect(() => {
+    if (!isPublicRoute && !isAuthenticated) {
+      navigate('/login');
+    }
+  }, [isPublicRoute, isAuthenticated]);
+
   const renderRoute = () => {
+    if (!isPublicRoute && !isAuthenticated) {
+      return <LoginPage onNavigate={navigate} />;
+    }
+
     // Public landing
     if (currentPath === '/') {
       return (

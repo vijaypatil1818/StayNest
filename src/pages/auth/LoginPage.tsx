@@ -37,12 +37,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate }) => {
     setLoading(false);
 
     if (res.success) {
-      // Determine redirection based on email
-      const em = email.toLowerCase();
-      if (em.includes('admin')) onNavigate('/admin/dashboard');
-      else if (em.includes('owner')) onNavigate('/owner/dashboard');
-      else if (em.includes('security')) onNavigate('/security/dashboard');
-      else onNavigate('/tenant/dashboard');
+      // Route on the role the server actually returned, not on what the email looks like
+      onNavigate(`/${res.role || 'tenant'}/dashboard`);
     } else {
       setError(res.message || 'Invalid credentials');
     }

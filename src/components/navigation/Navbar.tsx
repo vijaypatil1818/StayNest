@@ -26,7 +26,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onNavigate,
   currentPath = '/',
 }) => {
-  const { currentUser, role, switchRole, logout, resetDemoData } = useAuth();
+  const { currentUser, role, isAuthenticated, switchRole, logout, resetDemoData } = useAuth();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isRoleMenuOpen, setIsRoleMenuOpen] = useState(false);
@@ -145,6 +145,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               Explore PGs
             </button>
+            {isAuthenticated && (
             <button
               onClick={() => {
                 if (role === 'admin') onNavigate && onNavigate('/admin/dashboard');
@@ -158,10 +159,21 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               My Dashboard
             </button>
+            )}
           </nav>
 
           {/* Right Action Hub */}
           <div className="flex items-center gap-2 sm:gap-3">
+            {!isAuthenticated ? (
+              <button
+                type="button"
+                onClick={() => onNavigate && onNavigate('/login')}
+                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
+              >
+                Sign In
+              </button>
+            ) : (
+            <>
             {/* Quick Demo Role Switcher */}
             <div className="relative" ref={roleRef}>
               <button
@@ -375,6 +387,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
               )}
             </div>
+            </>
+            )}
           </div>
         </div>
       </div>

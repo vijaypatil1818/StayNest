@@ -9,7 +9,7 @@ interface AuthContextType {
   role: UserRole;
   isAuthenticated: boolean;
   token: string | null;
-  login: (email: string, pass: string) => Promise<{ success: boolean; message?: string }>;
+  login: (email: string, pass: string) => Promise<{ success: boolean; message?: string; role?: UserRole }>;
   logout: () => void;
   register: (user: Partial<User> & { password?: string }) => Promise<{ success: boolean; message?: string }>;
   switchRole: (newRole: UserRole) => void;
@@ -21,6 +21,15 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const CURRENT_USER_KEY = 'staynest_current_user';
 
+// Offline fallback credentials. Must mirror backend DataInitializer seeds.
+const DEMO_PASSWORDS: Record<string, string> = {
+  'admin@staynest.com': 'Admin@123',
+  'owner@staynest.com': 'Owner@123',
+  'owner2@staynest.com': 'Owner2@123',
+  'tenant@staynest.com': 'Tenant@123',
+  'security@staynest.com': 'Security@123',
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [token, setToken] = useState<string | null>(() => apiClient.getToken());
 
@@ -28,10 +37,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     try {
       const saved = localStorage.getItem(CURRENT_USER_KEY);
-      if (saved) return JSON.parse(saved);
-      return INITIAL_USERS[2]; // Rahul Patil (Tenant default)
+      return saved ? JSON.parse(saved) : null;
     } catch {
-      return INITIAL_USERS[2];
+      return null;
     }
   });
 
@@ -93,7 +101,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [currentUser]);
 
-  const login = async (email: string, pass: string): Promise<{ success: boolean; message?: string }> => {
+  const login = async (email: string, pass: string): Promise<{ success: boolean; message?: string; role?: UserRole }> => {
     const trimmedEmail = email.trim().toLowerCase();
 
     try {
@@ -132,18 +140,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       setToken(authResult.token);
       setCurrentUser(authenticatedUser);
-      return { success: true };
+      return { success: true, role: mappedRole };
     } catch (apiErr: any) {
       // If Spring Boot is temporarily offline during development, check if it's an explicit 401 error
       if (apiErr.message && (apiErr.message.includes('Invalid') || apiErr.message.includes('401') || apiErr.message.includes('Bad credentials'))) {
         return { success: false, message: 'Invalid email or password' };
       }
 
-      // If backend network is unreachable (e.g. backend not yet started), provide clear guidance or local fallback
+      // Backend unreachable (e.g. not started yet): fall back to the offline demo personas,
+      // but still check the password — an unreachable server is not a free pass.
       const demoMatch = INITIAL_USERS.find((u) => u.email.toLowerCase() === trimmedEmail);
-      if (demoMatch) {
+      if (demoMatch && DEMO_PASSWORDS[trimmedEmail] === pass) {
         setCurrentUser(demoMatch);
-        return { success: true };
+        return { success: true, role: demoMatch.role };
+      }
+      if (demoMatch) {
+        return { success: false, message: 'Invalid email or password' };
       }
 
       return {
