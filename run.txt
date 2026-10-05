@@ -1,0 +1,49 @@
+Redo for macOS, then. Same three pieces: MySQL → backend → frontend.
+
+Prerequisites
+brew install maven openjdk@21
+
+Spring Boot 3.3.4 predates JDK 25, so pin Java 21 — if your Mac already has a newer JDK as default, Boot can fail at startup on class file versions:
+
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+
+For MySQL, either Homebrew:
+
+brew install mysql && brew services start mysql
+CREATE DATABASE staynest_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'staynest_user'@'localhost' IDENTIFIED BY 'staynest_pw';
+GRANT ALL PRIVILEGES ON staynest_db.* TO 'staynest_user'@'localhost';
+FLUSH PRIVILEGES;
+
+…or Docker Desktop, which skips the SQL above (the image creates the user and database itself, and the arm64 build runs natively on Apple Silicon):
+
+docker run -d --name staynest-mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=rootpw -e MYSQL_DATABASE=staynest_db -e MYSQL_USER=staynest_user -e MYSQL_PASSWORD=staynest_pw mysql:8
+
+Flyway creates the tables on first boot either way.
+
+1. Backend
+
+Spring Boot reads these from the environment, not from .env. In zsh:
+
+export DB_URL="jdbc:mysql://localhost:3306/staynest_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC" DB_USERNAME=staynest_user DB_PASSWORD=staynest_pw JWT_SECRET=$(openssl rand -hex 32)
+cd backend && mvn spring-boot:run
+
+Verify: curl http://localhost:8080/api/v1/health
+
+2. Frontend
+
+Second terminal, repo root:
+
+npm install && npm run dev
+
+http://localhost:3000, with /api proxied to 8080 so there's no CORS step.
+
+3. Log in
+
+Sign In → one-click persona, e.g. admin@staynest.com / Admin@123. First backend boot seeds those five accounts plus 3 PGs and 7 rooms.
+
+Still worth knowing, and unchanged by the platform:
+
+The .env file is mostly decorative — my README oversells it. Vite picks up VITE_API_BASE_URL, but Spring Boot doesn't read .env at all, and BACKEND_URL in vite.config.ts reads process.env, which Vite doesn't populate from .env. Hence the explicit export above. Want me to make .env actually load for both halves and correct the README?
+
+The backend is still uncompiled — no Maven on the session host, so mvn test on your Mac is the first real check of the @Profile("!prod") commit.
