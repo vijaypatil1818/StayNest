@@ -16,11 +16,13 @@ endif
 LOAD_ENV = set -a && [ -f .env ] && . ./.env; set +a
 
 DB_CONTAINER := staynest-mysql
+# How `make db-create` authenticates to a local MySQL as an admin
+MYSQL_ROOT ?= -uroot
 # Must match the database named in DB_URL in .env
 DB_NAME := staynest_db
 
-.PHONY: help setup db-up db-down db-logs db-shell backend backend-test \
-        install frontend build test health clean reset
+.PHONY: help setup db-up db-create db-down db-logs db-shell backend \
+        backend-test install frontend build test health clean reset
 
 help: ## List available targets
 	@echo "StayNest — make <target>"
@@ -29,6 +31,7 @@ help: ## List available targets
 		| awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 	@echo
 	@echo "First run:  make setup && make db-up && make backend"
+	@echo "            (use db-create instead of db-up for a non-Docker MySQL)"
 	@echo "Then, in a second terminal:  make frontend"
 
 setup: .env ## Create .env with a generated JWT secret
@@ -61,6 +64,17 @@ db-up: .env ## Start MySQL 8 in Docker (creates db + user on first run)
 	 done
 	@echo "✓ MySQL ready on localhost:3306"
 
+# For a MySQL installed directly on the machine (Homebrew, apt, …) rather than
+# the Docker container above. Idempotent: safe to re-run, and the ALTER USER
+# resets the password when the user already exists with a different one, which
+# is the usual cause of "Access denied ... (using password: YES)" at startup.
+# If your root account needs a password: make db-create MYSQL_ROOT='-uroot -p'
+db-create: .env ## Create the database and user in a locally installed MySQL
+	@$(LOAD_ENV); mysql $(MYSQL_ROOT) -e "CREATE DATABASE IF NOT EXISTS $(DB_NAME) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE USER IF NOT EXISTS '$$DB_USERNAME'@'localhost' IDENTIFIED BY '$$DB_PASSWORD'; ALTER USER '$$DB_USERNAME'@'localhost' IDENTIFIED BY '$$DB_PASSWORD'; GRANT ALL PRIVILEGES ON $(DB_NAME).* TO '$$DB_USERNAME'@'localhost'; FLUSH PRIVILEGES;"
+	@$(LOAD_ENV); mysql -u"$$DB_USERNAME" -p"$$DB_PASSWORD" $(DB_NAME) -e "SELECT 'connected as', CURRENT_USER();" 2>/dev/null \
+	  || { echo "created, but connecting as $$DB_USERNAME still fails"; exit 1; }
+	@echo "✓ $(DB_NAME) ready for the credentials in .env"
+
 db-down: ## Stop the MySQL container (data is kept)
 	@docker stop $(DB_CONTAINER) >/dev/null && echo "✓ stopped $(DB_CONTAINER)"
 
@@ -68,8 +82,11 @@ db-logs: ## Tail MySQL logs
 	@docker logs -f $(DB_CONTAINER)
 
 db-shell: ## Open a mysql prompt against the StayNest database
-	@$(LOAD_ENV); docker exec -it $(DB_CONTAINER) \
-	   mysql -u"$$DB_USERNAME" -p"$$DB_PASSWORD" $(DB_NAME)
+	@$(LOAD_ENV); if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx $(DB_CONTAINER); then \
+	   docker exec -it $(DB_CONTAINER) mysql -u"$$DB_USERNAME" -p"$$DB_PASSWORD" $(DB_NAME); \
+	 else \
+	   mysql -u"$$DB_USERNAME" -p"$$DB_PASSWORD" $(DB_NAME); \
+	 fi
 
 # ---------------------------------------------------------------- backend
 

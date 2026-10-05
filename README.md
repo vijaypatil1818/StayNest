@@ -62,6 +62,7 @@ Open `http://localhost:3000` and sign in with one of the [demo accounts](#demo-a
 | :--- | :--- |
 | `make setup` | Copies `.env.example` to `.env` and generates a real `JWT_SECRET` |
 | `make db-up` | Starts MySQL 8 in Docker using the credentials from `.env`, waits until it accepts connections |
+| `make db-create` | Same, for a MySQL you installed yourself (Homebrew, apt) instead of Docker |
 | `make backend` | Loads `.env` into the environment and runs the API on `:8080`; Flyway migrates on boot |
 | `make frontend` | `npm install` if needed, then the Vite dev server on `:3000` |
 | `make backend-test` | Backend tests against in-memory H2 — no MySQL required |
@@ -75,17 +76,20 @@ Open `http://localhost:3000` and sign in with one of the [demo accounts](#demo-a
 
 ### Without Docker
 
-If you would rather run MySQL yourself, skip `make db-up` and create the database by hand:
+If MySQL is installed directly (`brew install mysql && brew services start mysql`), use `db-create` in place of
+`db-up`. It reads `.env`, so there is no second copy of the credentials to keep in sync:
 
-```sql
-CREATE DATABASE IF NOT EXISTS staynest_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER IF NOT EXISTS 'staynest_user'@'localhost' IDENTIFIED BY 'your_password';
-GRANT ALL PRIVILEGES ON staynest_db.* TO 'staynest_user'@'localhost';
-FLUSH PRIVILEGES;
+```bash
+make setup && make db-create && make backend
 ```
 
-Put the same credentials in `.env`, then `make backend` as usual. Hibernate runs in `validate` mode and never
-alters the schema; Flyway owns it.
+If your MySQL root account has a password, pass the flags through:
+
+```bash
+make db-create MYSQL_ROOT='-uroot -p'
+```
+
+Hibernate runs in `validate` mode and never alters the schema; Flyway owns it.
 
 ### Without make
 
@@ -241,6 +245,51 @@ npm test
 ```
 
 Coverage there is thin — `npm run lint` (`tsc --noEmit`) is the main frontend check.
+
+---
+
+## Troubleshooting
+
+### `Access denied for user 'staynest_user'@'localhost' (using password: YES)`
+
+Visible as a long Spring stack trace ending in `SQL State : 28000 / Error Code : 1045`. Everything above it —
+`UnsatisfiedDependencyException` on `jwtAuthenticationFilter`, `customUserDetailsService`, `userRepository`,
+`jpaSharedEM_entityManagerFactory`, `Unable to start embedded Tomcat` — is Spring unwinding from this one cause.
+Read the bottom of the trace first.
+
+MySQL is running and answered; it rejected the login. Either the user does not exist, or its password differs from
+`DB_PASSWORD` in `.env`. Both are repaired by:
+
+```bash
+make db-create
+```
+
+The target is idempotent and resets the password, so it fixes the mismatch case too. To see which it was:
+
+```bash
+mysql -uroot -e "SELECT user, host FROM mysql.user WHERE user='staynest_user';"
+```
+
+The `@'localhost'` in the message also tells you the server is a local install, not the Docker container — a
+container reports the Docker gateway address instead.
+
+### `Communications link failure` / `Connection refused`
+
+Nothing is listening on 3306. `make db-up` (Docker) or `brew services start mysql` (local).
+
+### The backend starts but every request 401s
+
+The JWT secret changed since the token was issued — `make setup` generates a new one each time `.env` is created.
+Sign out and in again, or clear `staynest_jwt_token` from browser local storage.
+
+### Frontend loads but all data is empty, console shows 502
+
+The dev proxy cannot reach the backend. Check `make health`, and that `BACKEND_URL` in `.env` matches where the
+API is actually listening.
+
+### `UnsupportedClassVersionError` or a ByteBuddy failure at startup
+
+The JDK is too new for Spring Boot 3.3.4. Use Java 17 or 21 — see [A note on Java](#a-note-on-java).
 
 ---
 
