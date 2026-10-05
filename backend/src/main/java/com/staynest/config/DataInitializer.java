@@ -7,13 +7,19 @@ import com.staynest.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.List;
 
+/**
+ * Seeds demo users, PGs and rooms with well-known passwords. Never let this run
+ * against a real deployment: activate the "prod" profile to switch it off.
+ */
 @Component
+@Profile("!prod")
 public class DataInitializer implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(DataInitializer.class);
