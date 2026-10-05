@@ -1,0 +1,110 @@
+# StayNest - run commands for the whole stack.
+# Run `make` or `make help` to list targets.
+
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+# Spring Boot 3.3.4 predates JDK 24+. Pin Java 21 when the macOS helper can
+# find it; otherwise leave whatever JAVA_HOME already points at alone.
+JAVA_21 := $(shell /usr/libexec/java_home -v 21 2>/dev/null)
+ifneq ($(JAVA_21),)
+export JAVA_HOME := $(JAVA_21)
+endif
+
+# Every backend target needs the DB and JWT settings in the environment.
+# Spring Boot does not read .env itself, so source it here.
+LOAD_ENV = set -a && [ -f .env ] && . ./.env; set +a
+
+DB_CONTAINER := staynest-mysql
+# Must match the database named in DB_URL in .env
+DB_NAME := staynest_db
+
+.PHONY: help setup db-up db-down db-logs db-shell backend backend-test \
+        install frontend build test health clean reset
+
+help: ## List available targets
+	@echo "StayNest — make <target>"
+	@echo
+	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) \
+		| awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+	@echo
+	@echo "First run:  make setup && make db-up && make backend"
+	@echo "Then, in a second terminal:  make frontend"
+
+setup: .env ## Create .env with a generated JWT secret
+	@echo "✓ .env ready. Review it, then: make db-up && make backend"
+
+.env:
+	@cp .env.example .env
+	@secret=$$(openssl rand -hex 32); \
+	 sed -i.bak "s|^JWT_SECRET=.*|JWT_SECRET=\"$$secret\"|" .env && rm -f .env.bak
+	@echo "✓ wrote .env with a freshly generated JWT_SECRET"
+
+# ---------------------------------------------------------------- database
+
+# The container is created with the credentials from .env, so the backend and
+# the database agree on one source of truth. Changing them afterwards needs a
+# `make reset` first, since MySQL only reads these on first initialisation.
+db-up: .env ## Start MySQL 8 in Docker (creates db + user on first run)
+	@$(LOAD_ENV); docker start $(DB_CONTAINER) 2>/dev/null \
+	 || docker run -d --name $(DB_CONTAINER) -p 3306:3306 \
+	      -e MYSQL_ROOT_PASSWORD="$$DB_PASSWORD" \
+	      -e MYSQL_DATABASE=$(DB_NAME) \
+	      -e MYSQL_USER="$$DB_USERNAME" \
+	      -e MYSQL_PASSWORD="$$DB_PASSWORD" \
+	      mysql:8
+	@echo "waiting for MySQL to accept connections..."
+	@for i in $$(seq 60); do \
+	   docker exec $(DB_CONTAINER) mysqladmin ping -h localhost --silent 2>/dev/null && break; \
+	   sleep 1; \
+	   [ $$i = 60 ] && { echo "MySQL did not come up; try: make db-logs"; exit 1; }; \
+	 done
+	@echo "✓ MySQL ready on localhost:3306"
+
+db-down: ## Stop the MySQL container (data is kept)
+	@docker stop $(DB_CONTAINER) >/dev/null && echo "✓ stopped $(DB_CONTAINER)"
+
+db-logs: ## Tail MySQL logs
+	@docker logs -f $(DB_CONTAINER)
+
+db-shell: ## Open a mysql prompt against the StayNest database
+	@$(LOAD_ENV); docker exec -it $(DB_CONTAINER) \
+	   mysql -u"$$DB_USERNAME" -p"$$DB_PASSWORD" $(DB_NAME)
+
+# ---------------------------------------------------------------- backend
+
+backend: .env ## Run the Spring Boot API on :8080 (Flyway migrates on boot)
+	@$(LOAD_ENV); cd backend && mvn spring-boot:run
+
+backend-test: ## Run backend tests (in-memory H2, no MySQL needed)
+	@cd backend && mvn test
+
+health: ## Check that the API is up
+	@curl -fsS http://localhost:8080/api/v1/health && echo
+
+# ---------------------------------------------------------------- frontend
+
+install: node_modules ## Install frontend dependencies
+
+node_modules: package.json
+	@npm install
+	@touch node_modules
+
+frontend: .env node_modules ## Run the Vite dev server on :3000
+	@npm run dev
+
+build: node_modules ## Type check and build the production bundle
+	@npm run lint && npm run build
+
+# ---------------------------------------------------------------- misc
+
+test: ## Run frontend and backend tests
+	@npm test
+	@cd backend && mvn test
+
+clean: ## Remove build output
+	@rm -rf dist backend/target
+	@echo "✓ removed dist/ and backend/target/"
+
+reset: ## Delete the MySQL container and its data
+	@docker rm -f $(DB_CONTAINER) 2>/dev/null && echo "✓ removed $(DB_CONTAINER)" || true

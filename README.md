@@ -30,30 +30,52 @@ property and room inventory, bookings, rent invoicing and payments, complaints a
 
 ## Requirements
 
-| Tool | Version |
-| :--- | :--- |
-| Node.js | 18+ (tested on 24) |
-| Java JDK | 17+ |
-| Maven | 3.8+ |
-| MySQL | 8.0+ |
+| Tool | Version | Notes |
+| :--- | :--- | :--- |
+| Node.js | 18+ | tested on 24 |
+| Java JDK | 17 or 21 | **not** 24+, see [A note on Java](#a-note-on-java) |
+| Maven | 3.8+ | `brew install maven` |
+| MySQL | 8.0+ | or Docker, which `make db-up` uses |
+| make | any | ships with macOS Command Line Tools |
 
 ---
 
 ## Quick start
 
-### 1. Configure environment
+Everything is wrapped in a `Makefile`. `make` on its own lists the targets.
 
 ```bash
-cp .env.example .env
+make setup && make db-up && make backend
 ```
 
-Fill in `DB_PASSWORD` and generate a real `JWT_SECRET`:
+Then, in a second terminal:
 
 ```bash
-openssl rand -hex 32
+make frontend
 ```
 
-### 2. Create the database
+Open `http://localhost:3000` and sign in with one of the [demo accounts](#demo-accounts).
+
+### What those targets do
+
+| Target | What it does |
+| :--- | :--- |
+| `make setup` | Copies `.env.example` to `.env` and generates a real `JWT_SECRET` |
+| `make db-up` | Starts MySQL 8 in Docker using the credentials from `.env`, waits until it accepts connections |
+| `make backend` | Loads `.env` into the environment and runs the API on `:8080`; Flyway migrates on boot |
+| `make frontend` | `npm install` if needed, then the Vite dev server on `:3000` |
+| `make backend-test` | Backend tests against in-memory H2 — no MySQL required |
+| `make test` | Frontend and backend tests |
+| `make build` | Type check and production bundle |
+| `make health` | `curl` the health endpoint |
+| `make db-shell` | A `mysql` prompt against the StayNest database |
+| `make db-down` | Stop the database container, keeping its data |
+| `make reset` | Delete the database container and its data |
+| `make clean` | Remove `dist/` and `backend/target/` |
+
+### Without Docker
+
+If you would rather run MySQL yourself, skip `make db-up` and create the database by hand:
 
 ```sql
 CREATE DATABASE IF NOT EXISTS staynest_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -62,28 +84,26 @@ GRANT ALL PRIVILEGES ON staynest_db.* TO 'staynest_user'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
-Flyway creates and migrates the tables on first boot; Hibernate runs in `validate` mode and never alters the schema.
+Put the same credentials in `.env`, then `make backend` as usual. Hibernate runs in `validate` mode and never
+alters the schema; Flyway owns it.
 
-### 3. Start the backend
+### Without make
 
-```bash
-cd backend && mvn spring-boot:run
-```
-
-Serves `http://localhost:8080`. Check it:
+The targets are thin wrappers. The equivalent by hand, noting that **Spring Boot does not read `.env`** — the
+variables have to be exported into the environment:
 
 ```bash
-curl http://localhost:8080/api/v1/health
+set -a && . ./.env && set +a && cd backend && mvn spring-boot:run
 ```
-
-### 4. Start the frontend
 
 ```bash
 npm install && npm run dev
 ```
 
-Serves `http://localhost:3000`. The dev server proxies `/api` to `BACKEND_URL` (default `http://localhost:8080`),
-so no CORS setup is needed in development.
+### A note on Java
+
+Spring Boot 3.3.4 predates JDK 24, and newer JDKs can fail at startup on class file versions. The `Makefile`
+pins Java 21 via `/usr/libexec/java_home -v 21` when that exists. Elsewhere, set `JAVA_HOME` yourself.
 
 ### npm scripts
 
@@ -238,6 +258,10 @@ Coverage there is thin — `npm run lint` (`tsc --noEmit`) is the main frontend 
 | `BACKEND_URL` | Vite dev server | `http://localhost:8080` |
 | `VITE_API_BASE_URL` | frontend build | empty (same-origin; use the dev proxy) |
 | `DISABLE_HMR` | Vite dev server | unset |
+
+`.env` is **not** read automatically by Spring Boot — the `make` targets source it into the environment before
+launching the backend, and running `mvn` directly means exporting the variables yourself. The Vite config does
+read `.env` (via `loadEnv`), so `BACKEND_URL` and `VITE_API_BASE_URL` work without any extra step.
 
 CORS is configured in `backend/.../config/CorsConfig.java` for `http://localhost:5173` and `http://localhost:3000`.
 Add your origin there before deploying the frontend separately from the API.

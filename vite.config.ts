@@ -1,8 +1,12 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({mode}) => {
+  // '' loads every key, not just VITE_-prefixed ones, so BACKEND_URL in .env
+  // reaches the dev proxy below.
+  const env = loadEnv(mode, process.cwd(), '');
+
   return {
     plugins: [react(), tailwindcss()],
     resolve: {
@@ -18,7 +22,7 @@ export default defineConfig(() => {
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
       proxy: {
         '/api': {
-          target: process.env.BACKEND_URL || 'http://localhost:8080',
+          target: env.BACKEND_URL || 'http://localhost:8080',
           changeOrigin: true,
           secure: false,
         },
