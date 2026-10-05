@@ -31,7 +31,7 @@ CREATE DATABASE IF NOT EXISTS staynest_db
   COLLATE utf8mb4_unicode_ci;
 
 -- 2. Create the application database user
-CREATE USER IF NOT EXISTS 'staynest_user'@'localhost' IDENTIFIED BY 'StayNest@2026';
+CREATE USER IF NOT EXISTS 'staynest_user'@'localhost' IDENTIFIED BY 'change_me_secure_db_password';
 
 -- 3. Grant all privileges to the user on staynest_db
 GRANT ALL PRIVILEGES ON staynest_db.* TO 'staynest_user'@'localhost';
@@ -48,7 +48,7 @@ Do not hardcode database credentials. Define the following environment variables
 | :--- | :--- | :--- |
 | `DB_URL` | JDBC Connection URL | `jdbc:mysql://localhost:3306/staynest_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC` |
 | `DB_USERNAME` | MySQL database username | `staynest_user` |
-| `DB_PASSWORD` | MySQL database password | `StayNest@2026` |
+| `DB_PASSWORD` | MySQL database password | `change_me_secure_db_password` |
 | `SERVER_PORT` | Spring Boot server port | `8080` |
 
 Copy the provided template:
@@ -60,7 +60,7 @@ Export variables in your terminal:
 ```bash
 export DB_URL="jdbc:mysql://localhost:3306/staynest_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
 export DB_USERNAME="staynest_user"
-export DB_PASSWORD="StayNest@2026"
+export DB_PASSWORD="change_me_secure_db_password"
 ```
 
 ---
