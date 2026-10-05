@@ -70,7 +70,19 @@ db-up: .env ## Start MySQL 8 in Docker (creates db + user on first run)
 # is the usual cause of "Access denied ... (using password: YES)" at startup.
 # If your root account needs a password: make db-create MYSQL_ROOT='-uroot -p'
 db-create: .env ## Create the database and user in a locally installed MySQL
-	@$(LOAD_ENV); mysql $(MYSQL_ROOT) -e "CREATE DATABASE IF NOT EXISTS $(DB_NAME) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE USER IF NOT EXISTS '$$DB_USERNAME'@'localhost' IDENTIFIED BY '$$DB_PASSWORD'; ALTER USER '$$DB_USERNAME'@'localhost' IDENTIFIED BY '$$DB_PASSWORD'; GRANT ALL PRIVILEGES ON $(DB_NAME).* TO '$$DB_USERNAME'@'localhost'; FLUSH PRIVILEGES;"
+	@$(LOAD_ENV); mysql $(MYSQL_ROOT) -e "CREATE DATABASE IF NOT EXISTS $(DB_NAME) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE USER IF NOT EXISTS '$$DB_USERNAME'@'localhost' IDENTIFIED BY '$$DB_PASSWORD'; ALTER USER '$$DB_USERNAME'@'localhost' IDENTIFIED BY '$$DB_PASSWORD'; GRANT ALL PRIVILEGES ON $(DB_NAME).* TO '$$DB_USERNAME'@'localhost'; FLUSH PRIVILEGES;" \
+	  || { echo; \
+	       echo "Could not connect to MySQL as an admin using:  mysql $(MYSQL_ROOT)"; \
+	       echo; \
+	       echo "  'using password: NO' above means your root account HAS a password."; \
+	       echo "  Re-run and let it prompt you:"; \
+	       echo; \
+	       echo "      make db-create MYSQL_ROOT='-uroot -p'"; \
+	       echo; \
+	       echo "  It must go on the make command line. Setting MYSQL_ROOT as a plain"; \
+	       echo "  shell variable does not reach make; only exported ones do."; \
+	       echo; \
+	       exit 1; }
 	@$(LOAD_ENV); mysql -u"$$DB_USERNAME" -p"$$DB_PASSWORD" $(DB_NAME) -e "SELECT 'connected as', CURRENT_USER();" 2>/dev/null \
 	  || { echo "created, but connecting as $$DB_USERNAME still fails"; exit 1; }
 	@echo "✓ $(DB_NAME) ready for the credentials in .env"

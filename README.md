@@ -273,6 +273,23 @@ mysql -uroot -e "SELECT user, host FROM mysql.user WHERE user='staynest_user';"
 The `@'localhost'` in the message also tells you the server is a local install, not the Docker container — a
 container reports the Docker gateway address instead.
 
+### `Access denied for user 'root'@'localhost' (using password: NO)` from `make db-create`
+
+Your MySQL root account has a password, and `db-create` defaulted to connecting without one. Pass the flag so it
+prompts:
+
+```bash
+make db-create MYSQL_ROOT='-uroot -p'
+```
+
+It has to go **on the `make` command line**. A plain shell assignment on its own line does not reach `make`:
+
+```bash
+MYSQL_ROOT='-uroot -p'   # does nothing — make never sees this
+```
+
+Only exported variables cross into `make`, so `export MYSQL_ROOT='-uroot -p'` works too.
+
 ### `Communications link failure` / `Connection refused`
 
 Nothing is listening on 3306. `make db-up` (Docker) or `brew services start mysql` (local).
