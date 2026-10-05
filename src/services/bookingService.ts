@@ -1,4 +1,4 @@
-import { apiClient } from './apiClient';
+import { apiClient, isServerRejection } from './apiClient';
 import { Booking, BookingStatus, RoomType } from '../types';
 import { parsePgNumericId } from './pgService';
 import { parseRoomNumericId } from './roomService';
@@ -148,7 +148,6 @@ class BookingService {
 
   public async create(data: Partial<Booking>): Promise<Booking> {
     let createdBooking: Booking | null = null;
-    let apiError: Error | null = null;
 
     try {
       const payload: BackendBookingRequest = {
@@ -168,19 +167,14 @@ class BookingService {
         dataService.addBooking(createdBooking);
         return createdBooking;
       }
-    } catch (err: any) {
-      apiError = err;
-      // If error is an authoritative backend validation error (400, 403, 404, etc.), rethrow
-      if (err.message && !err.message.includes('Failed to fetch') && !err.message.includes('NetworkError')) {
-        throw err;
-      }
+    } catch (err) {
+      // The server replied and rejected this write - surface it instead of
+      // pretending it succeeded in the local store.
+      if (isServerRejection(err)) throw err;
     }
 
     // Clean offline fallback if network/server is completely unreachable
     if (!createdBooking) {
-      if (apiError && !apiError.message.includes('Failed to fetch')) {
-        throw apiError;
-      }
       createdBooking = {
         id: data.id || `bkg-${Date.now()}`,
         bookingNumber: data.bookingNumber || `SN-BKG-2025-${Math.floor(100 + Math.random() * 900)}`,
@@ -228,11 +222,10 @@ class BookingService {
         dataService.updateBookingStatus(mapped.id, status, reason);
         return mapped;
       }
-    } catch (err: any) {
-      // If server returned structured business rule error, rethrow
-      if (err.message && !err.message.includes('Failed to fetch') && !err.message.includes('NetworkError')) {
-        throw err;
-      }
+    } catch (err) {
+      // The server replied and rejected this write - surface it instead of
+      // pretending it succeeded in the local store.
+      if (isServerRejection(err)) throw err;
     }
 
     // Local fallback update

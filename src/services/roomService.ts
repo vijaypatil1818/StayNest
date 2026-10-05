@@ -1,4 +1,4 @@
-import { apiClient } from './apiClient';
+import { apiClient, isServerRejection } from './apiClient';
 import { Room, RoomStatus, RoomType } from '../types';
 import { parsePgNumericId } from './pgService';
 import { dataService } from './dataService';
@@ -157,7 +157,10 @@ class RoomService {
       if (res && res.id) {
         createdRoom = mapBackendRoomToRoom(res);
       }
-    } catch {
+    } catch (err) {
+      // The server replied and rejected this write - surface it instead of
+      // pretending it succeeded in the local store.
+      if (isServerRejection(err)) throw err;
       // Backend failed or offline; create locally
     }
 
@@ -213,7 +216,10 @@ class RoomService {
         dataService.updateRoom(mapped.id, mapped);
         return mapped;
       }
-    } catch {
+    } catch (err) {
+      // The server replied and rejected this write - surface it instead of
+      // pretending it succeeded in the local store.
+      if (isServerRejection(err)) throw err;
       // Fallback
     }
 
@@ -227,7 +233,10 @@ class RoomService {
       await apiClient.request<void>(`/api/v1/rooms/${numId}`, {
         method: 'DELETE',
       });
-    } catch {
+    } catch (err) {
+      // The server replied and rejected this write - surface it instead of
+      // pretending it succeeded in the local store.
+      if (isServerRejection(err)) throw err;
       // Ignore network errors
     }
     dataService.deleteRoom(id.toString());

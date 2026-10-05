@@ -1,5 +1,32 @@
 export const TOKEN_STORAGE_KEY = 'staynest_jwt_token';
 
+/**
+ * The server answered and rejected the request (401, 403, 409, 422, 500...).
+ * Distinct from a network failure, where the request never arrived at all.
+ */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+/**
+ * True when the application itself rejected the request, as opposed to the
+ * request never getting there. Write paths must surface these instead of
+ * falling back to the local store, otherwise a rejected write (no permission,
+ * validation failure) looks like it succeeded until the next reload.
+ *
+ * 502/503/504 are excluded: those come from the dev proxy or a load balancer
+ * when the backend is down, which is the offline case the fallback exists for.
+ */
+export function isServerRejection(error: unknown): error is ApiError {
+  return error instanceof ApiError && ![502, 503, 504].includes(error.status);
+}
+
 class ApiClient {
   private getBaseUrl(): string {
     return (import.meta as any).env?.VITE_API_BASE_URL || '';
@@ -57,7 +84,7 @@ class ApiClient {
         this.clearToken();
         window.dispatchEvent(new Event('staynest_auth_expired'));
         const errorData = await response.json().catch(() => ({ message: 'Unauthorized' }));
-        throw new Error(errorData.message || 'Unauthorized authentication request');
+        throw new ApiError(401, errorData.message || 'Unauthorized authentication request');
       }
 
       if (!response.ok) {
@@ -66,7 +93,7 @@ class ApiClient {
           errorData.message ||
           (errorData.details && errorData.details.join(', ')) ||
           `Request failed with status ${response.status}`;
-        throw new Error(message);
+        throw new ApiError(response.status, message);
       }
 
       if (response.status === 204) {

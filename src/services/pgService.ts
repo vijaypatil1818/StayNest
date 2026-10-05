@@ -1,4 +1,4 @@
-import { apiClient } from './apiClient';
+import { apiClient, isServerRejection } from './apiClient';
 import { PGProperty } from '../types';
 import { dataService } from './dataService';
 
@@ -179,7 +179,10 @@ class PgService {
       if (res && res.id) {
         createdPg = mapBackendPgToProperty(res);
       }
-    } catch {
+    } catch (err) {
+      // The server replied and rejected this write - surface it instead of
+      // pretending it succeeded in the local store.
+      if (isServerRejection(err)) throw err;
       // Backend failed or offline; create locally
     }
 
@@ -251,7 +254,10 @@ class PgService {
         dataService.updatePG(mapped.id, mapped);
         return mapped;
       }
-    } catch {
+    } catch (err) {
+      // The server replied and rejected this write - surface it instead of
+      // pretending it succeeded in the local store.
+      if (isServerRejection(err)) throw err;
       // Fallback
     }
 
@@ -265,7 +271,10 @@ class PgService {
       await apiClient.request<void>(`/api/v1/pgs/${numId}`, {
         method: 'DELETE',
       });
-    } catch {
+    } catch (err) {
+      // The server replied and rejected this write - surface it instead of
+      // pretending it succeeded in the local store.
+      if (isServerRejection(err)) throw err;
       // Ignore network errors and continue to local sync
     }
     dataService.deletePG(id.toString());
