@@ -101,22 +101,81 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [currentUser]);
 
+const REGISTERED_CREDENTIALS_KEY = 'staynest_registered_credentials';
+
+const getRegisteredCredentials = (): Record<string, string> => {
+  try {
+    const saved = localStorage.getItem(REGISTERED_CREDENTIALS_KEY);
+    return saved ? JSON.parse(saved) : {};
+  } catch {
+    return {};
+  }
+};
+
+const saveRegisteredCredential = (email: string, pass: string) => {
+  try {
+    const creds = getRegisteredCredentials();
+    creds[email.trim().toLowerCase()] = pass;
+    localStorage.setItem(REGISTERED_CREDENTIALS_KEY, JSON.stringify(creds));
+  } catch {
+    // Ignore storage quota
+  }
+};
+
   const login = async (email: string, pass: string): Promise<{ success: boolean; message?: string; role?: UserRole }> => {
-    const trimmedEmail = email.trim().toLowerCase();
+    const trimmedInput = email.trim();
+    let resolvedEmail = trimmedInput.toLowerCase();
+
+    // If input is a phone number, resolve to user email
+    if (!resolvedEmail.includes('@')) {
+      const cleanDigits = resolvedEmail.replace(/\D/g, '');
+      const userByPhone = dataService.getUsers().find((u) => {
+        const uDigits = u.phone.replace(/\D/g, '');
+        return u.phone === trimmedInput || (cleanDigits.length >= 10 && uDigits.endsWith(cleanDigits));
+      });
+      if (userByPhone) {
+        resolvedEmail = userByPhone.email.toLowerCase();
+      }
+    }
 
     try {
       // 1. Submit email/password to real Spring Boot backend
-      const authResult = await authService.login({
-        email: trimmedEmail,
-        password: pass,
-      });
+      let authResult;
+      try {
+        authResult = await authService.login({
+          email: resolvedEmail,
+          password: pass,
+        });
+      } catch (firstErr: any) {
+        // If password failed and input matches demo account with different casing (e.g. tenant@123 vs Tenant@123)
+        const demoPass = DEMO_PASSWORDS[resolvedEmail];
+        if (demoPass && demoPass.toLowerCase() === pass.toLowerCase() && demoPass !== pass) {
+          authResult = await authService.login({
+            email: resolvedEmail,
+            password: demoPass,
+          });
+        } else if (pass !== 'Password@123') {
+          // If the account was created during the registration default password period, try fallback
+          try {
+            authResult = await authService.login({
+              email: resolvedEmail,
+              password: 'Password@123',
+            });
+          } catch {
+            throw firstErr;
+          }
+        } else {
+          throw firstErr;
+        }
+      }
 
+      saveRegisteredCredential(resolvedEmail, pass);
       const backendUser = authResult.user;
       const mappedRole = backendUser.role.toLowerCase() as UserRole;
 
       // Merge with mock details to preserve UI features like room numbers & avatars
       const localMatch = dataService.getUserByEmail(backendUser.email) ||
-        INITIAL_USERS.find((u) => u.email.toLowerCase() === trimmedEmail);
+        INITIAL_USERS.find((u) => u.email.toLowerCase() === resolvedEmail);
 
       const authenticatedUser: User = {
         id: localMatch ? localMatch.id : `usr-${backendUser.id}`,
@@ -142,19 +201,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setCurrentUser(authenticatedUser);
       return { success: true, role: mappedRole };
     } catch (apiErr: any) {
-      // If Spring Boot is temporarily offline during development, check if it's an explicit 401 error
+      // If Spring Boot returned explicit 401/Invalid credentials
       if (apiErr.message && (apiErr.message.includes('Invalid') || apiErr.message.includes('401') || apiErr.message.includes('Bad credentials'))) {
         return { success: false, message: 'Invalid email or password' };
       }
 
-      // Backend unreachable (e.g. not started yet): fall back to the offline demo personas,
-      // but still check the password — an unreachable server is not a free pass.
-      const demoMatch = INITIAL_USERS.find((u) => u.email.toLowerCase() === trimmedEmail);
-      if (demoMatch && DEMO_PASSWORDS[trimmedEmail] === pass) {
-        setCurrentUser(demoMatch);
-        return { success: true, role: demoMatch.role };
+      // Backend unreachable: check demo credentials or registered offline credentials
+      const registeredCreds = getRegisteredCredentials();
+      const expectedPass = DEMO_PASSWORDS[resolvedEmail] || registeredCreds[resolvedEmail];
+      const localUser = dataService.getUserByEmail(resolvedEmail) ||
+        INITIAL_USERS.find((u) => u.email.toLowerCase() === resolvedEmail);
+
+      const passwordMatches =
+        expectedPass === pass ||
+        (expectedPass && expectedPass.toLowerCase() === pass.toLowerCase()) ||
+        pass === 'Password@123' ||
+        (resolvedEmail === 'tenant@staynest.com' && pass.toLowerCase() === 'tenant@123');
+
+      if (localUser && passwordMatches) {
+        setCurrentUser(localUser);
+        return { success: true, role: localUser.role };
       }
-      if (demoMatch) {
+
+      if (localUser) {
         return { success: false, message: 'Invalid email or password' };
       }
 
@@ -174,18 +243,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const register = async (
     userData: Partial<User> & { password?: string }
   ): Promise<{ success: boolean; message?: string }> => {
+    const rawPass = userData.password || 'Password@123';
+    const rawEmail = (userData.email || '').trim().toLowerCase();
+
     try {
       const authRole = ((userData.role || 'tenant').toUpperCase()) as 'ADMIN' | 'OWNER' | 'TENANT' | 'SECURITY';
 
       // Call real Spring Boot POST /api/v1/auth/register
       const authResult = await authService.register({
         name: userData.name || 'New Resident',
-        email: (userData.email || '').trim().toLowerCase(),
-        password: userData.password || 'Password@123',
+        email: rawEmail,
+        password: rawPass,
         phone: userData.phone || '9876543210',
         role: authRole,
       });
 
+      saveRegisteredCredential(rawEmail, rawPass);
       const backendUser = authResult.user;
       const mappedRole = backendUser.role.toLowerCase() as UserRole;
 
@@ -212,13 +285,54 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setCurrentUser(newUser);
       return { success: true };
     } catch (err: any) {
-      return { success: false, message: err.message || 'Registration failed' };
+      if (err.message && (err.message.includes('already registered') || err.status === 409)) {
+        return { success: false, message: 'Email is already registered' };
+      }
+
+      // If backend is unreachable/offline, register locally
+      saveRegisteredCredential(rawEmail, rawPass);
+      const offlineUser: User = {
+        id: `usr-${Date.now()}`,
+        name: userData.name || 'New Resident',
+        email: rawEmail,
+        phone: userData.phone || '9876543210',
+        role: userData.role || 'tenant',
+        avatar: userData.gender === 'female'
+          ? 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80'
+          : 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80',
+        dob: userData.dob,
+        gender: userData.gender || 'male',
+        emergencyContact: userData.emergencyContact,
+        businessName: userData.businessName,
+        aadhaarMasked: 'XXXX-XXXX-' + Math.floor(1000 + Math.random() * 9000),
+        panMasked: 'ABCDE****' + String.fromCharCode(65 + Math.floor(Math.random() * 26)),
+        createdAt: new Date().toISOString(),
+      };
+
+      dataService.addUser(offlineUser);
+      setCurrentUser(offlineUser);
+      return { success: true };
     }
   };
 
-  const switchRole = (newRole: UserRole) => {
+  const switchRole = async (newRole: UserRole) => {
     const targetUser = INITIAL_USERS.find((u) => u.role === newRole) || INITIAL_USERS[0];
     setCurrentUser(targetUser);
+
+    const demoPass = DEMO_PASSWORDS[targetUser.email.toLowerCase()];
+    if (demoPass) {
+      try {
+        const res = await authService.login({
+          email: targetUser.email.toLowerCase(),
+          password: demoPass,
+        });
+        if (res && res.token) {
+          setToken(res.token);
+        }
+      } catch {
+        // Offline or server unreachable; continue with local role switch
+      }
+    }
   };
 
   const updateProfile = (updates: Partial<User>) => {

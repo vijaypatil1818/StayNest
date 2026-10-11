@@ -42,6 +42,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
       name,
       email,
       phone,
+      password,
       role: role as UserRole,
       businessName: role === 'owner' ? businessName : undefined,
       dob: role === 'tenant' ? dob : undefined,
