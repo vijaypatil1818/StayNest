@@ -60,6 +60,47 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
     setIsSubmitting(true);
     try {
+      // Determine or register tenant user
+      let resolvedTenantId = currentUser?.id;
+      const cleanPhone = tenantPhone.replace(/\D/g, '');
+      const existingUser = dataService.getUsers().find(
+        (u) =>
+          (tenantEmail && u.email.toLowerCase() === tenantEmail.trim().toLowerCase()) ||
+          (cleanPhone && u.phone.replace(/\D/g, '').endsWith(cleanPhone)) ||
+          u.name.toLowerCase() === tenantName.trim().toLowerCase()
+      );
+
+      if (existingUser) {
+        resolvedTenantId = existingUser.id;
+        dataService.updateUser(existingUser.id, {
+          name: tenantName.trim(),
+          phone: tenantPhone.trim(),
+          aadhaarMasked: idProofNumber.trim(),
+          email: tenantEmail.trim() || existingUser.email,
+        });
+      } else if (!currentUser || currentUser.role !== 'tenant') {
+        resolvedTenantId = `usr-${Date.now()}`;
+        const newResident = {
+          id: resolvedTenantId,
+          name: tenantName.trim(),
+          email: tenantEmail.trim() || `${cleanPhone || 'tenant'}@staynest.com`,
+          phone: tenantPhone.trim(),
+          role: 'tenant' as const,
+          avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
+          aadhaarMasked: idProofNumber.trim(),
+          pgId: pg.id,
+          roomNumber: room.roomNumber,
+          createdAt: new Date().toISOString(),
+        };
+        dataService.addUser(newResident);
+      } else {
+        dataService.updateUser(currentUser.id, {
+          name: tenantName.trim(),
+          phone: tenantPhone.trim(),
+          aadhaarMasked: idProofNumber.trim(),
+        });
+      }
+
       const newBooking: Partial<Booking> = {
         id: `bkg-${Date.now()}`,
         bookingNumber: `SN-BKG-2025-${Math.floor(100 + Math.random() * 900)}`,
@@ -68,10 +109,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         roomId: room.id,
         roomNumber: room.roomNumber,
         roomType: room.type,
-        tenantId: currentUser?.id || `usr-temp-${Date.now()}`,
-        tenantName,
-        tenantEmail,
-        tenantPhone,
+        tenantId: resolvedTenantId || `usr-temp-${Date.now()}`,
+        tenantName: tenantName.trim(),
+        tenantEmail: tenantEmail.trim(),
+        tenantPhone: tenantPhone.trim(),
         bookingDate: new Date().toISOString().split('T')[0],
         moveInDate,
         durationMonths,
@@ -80,7 +121,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         totalPaid: 0,
         status: 'pending',
         idProofType,
-        idProofNumber,
+        idProofNumber: idProofNumber.trim(),
         notes,
       };
 

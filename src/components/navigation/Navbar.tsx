@@ -345,19 +345,42 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
 
                   <div className="py-1">
-                    <button
-                      onClick={() => {
-                        setIsUserMenuOpen(false);
-                        if (onNavigate) {
-                          if (role === 'admin') onNavigate('/admin/settings');
-                          else if (role === 'owner') onNavigate('/owner/settings');
-                          else onNavigate('/tenant/profile');
-                        }
-                      }}
-                      className="w-full text-left px-3 py-2 hover:bg-slate-50 rounded-lg text-slate-700"
-                    >
-                      Profile & Settings
-                    </button>
+                    {role === 'tenant' ? (
+                      <>
+                        <button
+                          onClick={() => {
+                            setIsUserMenuOpen(false);
+                            if (onNavigate) onNavigate('/tenant/profile');
+                          }}
+                          className="w-full text-left px-3 py-2 hover:bg-slate-50 rounded-lg text-slate-700 font-medium"
+                        >
+                          My Profile (KYC)
+                        </button>
+                        <button
+                          onClick={() => {
+                            setIsUserMenuOpen(false);
+                            if (onNavigate) onNavigate('/tenant/settings');
+                          }}
+                          className="w-full text-left px-3 py-2 hover:bg-slate-50 rounded-lg text-slate-700"
+                        >
+                          Account Settings
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          setIsUserMenuOpen(false);
+                          if (onNavigate) {
+                            if (role === 'admin') onNavigate('/admin/settings');
+                            else if (role === 'owner') onNavigate('/owner/settings');
+                            else onNavigate('/security/dashboard');
+                          }
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-slate-50 rounded-lg text-slate-700"
+                      >
+                        Profile & Settings
+                      </button>
+                    )}
                     {onOpenUML && (
                       <button
                         onClick={() => {

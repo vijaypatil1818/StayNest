@@ -20,6 +20,7 @@ import { RentManagementPage } from './pages/modules/RentManagementPage';
 import { ComplaintManagementPage } from './pages/modules/ComplaintManagementPage';
 import { ReportsPage } from './pages/modules/ReportsPage';
 import { SettingsPage } from './pages/modules/SettingsPage';
+import { ProfileKYCPage } from './pages/tenant/ProfileKYCPage';
 import { UMLDocsModal } from './components/modals/UMLDocsModal';
 
 const AppContent: React.FC = () => {
@@ -142,7 +143,7 @@ const AppContent: React.FC = () => {
       return <ReportsPage />;
     }
     if (currentPath === '/admin/settings') {
-      return <SettingsPage />;
+      return <SettingsPage onNavigate={navigate} />;
     }
 
     // Owner Routes
@@ -174,7 +175,7 @@ const AppContent: React.FC = () => {
       return <ReportsPage />;
     }
     if (currentPath === '/owner/settings') {
-      return <SettingsPage />;
+      return <SettingsPage onNavigate={navigate} />;
     }
 
     // Tenant Routes
@@ -204,8 +205,11 @@ const AppContent: React.FC = () => {
     if (currentPath === '/tenant/visitors') {
       return <SecurityDashboard onNavigate={navigate} />;
     }
-    if (currentPath === '/tenant/profile' || currentPath === '/tenant/settings') {
-      return <SettingsPage />;
+    if (currentPath === '/tenant/profile') {
+      return <ProfileKYCPage onNavigate={navigate} />;
+    }
+    if (currentPath === '/tenant/settings') {
+      return <SettingsPage onNavigate={navigate} />;
     }
 
     // Security Guard Routes

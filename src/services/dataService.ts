@@ -1027,10 +1027,21 @@ class DataService {
     this.setStorage(STORAGE_KEYS.BOOKINGS, deduplicated, notify);
   }
 
-  public getBookings(tenantId?: string): Booking[] {
+  public getBookings(tenantIdentifier?: string): Booking[] {
     const bookings = this.getStorage<Booking[]>(STORAGE_KEYS.BOOKINGS, INITIAL_BOOKINGS);
-    if (tenantId) {
-      return bookings.filter((b) => b.tenantId === tenantId);
+    if (tenantIdentifier) {
+      const cleanId = tenantIdentifier.trim().toLowerCase();
+      const cleanDigits = tenantIdentifier.replace(/\D/g, '');
+      return bookings.filter((b) => {
+        if (b.tenantId === tenantIdentifier || b.tenantId?.toLowerCase() === cleanId) return true;
+        if (b.tenantEmail && b.tenantEmail.toLowerCase() === cleanId) return true;
+        if (b.tenantName && b.tenantName.toLowerCase() === cleanId) return true;
+        if (cleanDigits.length >= 7) {
+          const bDigits = b.tenantPhone.replace(/\D/g, '');
+          if (bDigits && (bDigits.endsWith(cleanDigits) || cleanDigits.endsWith(bDigits))) return true;
+        }
+        return false;
+      });
     }
     return bookings;
   }
@@ -1072,9 +1083,15 @@ class DataService {
       const booking = bookings[idx];
       // If approved, update room occupancy and assign tenant
       if (status === 'approved') {
-        const room = this.getRoomById(booking.roomId);
+        const room =
+          this.getRoomById(booking.roomId) ||
+          this.getRooms().find(
+            (r) => r.roomNumber.toLowerCase() === booking.roomNumber.toLowerCase()
+          );
         if (room) {
-          const alreadyInRoom = room.occupants.some((o) => o.tenantId === booking.tenantId);
+          const alreadyInRoom = room.occupants.some(
+            (o) => o.tenantId === booking.tenantId || o.phone === booking.tenantPhone
+          );
           if (!alreadyInRoom) {
             const nextBed = room.occupants.length + 1;
             room.occupants.push({
@@ -1095,11 +1112,39 @@ class DataService {
           }
         }
 
-        // Also update User profile
-        this.updateUser(booking.tenantId, {
-          pgId: booking.pgId,
-          roomNumber: booking.roomNumber,
-        });
+        // Also update User profile and ensure resident exists for login
+        const allUsers = this.getUsers();
+        const userToUpdate = allUsers.find(
+          (u) =>
+            u.id === booking.tenantId ||
+            (booking.tenantEmail && u.email.toLowerCase() === booking.tenantEmail.toLowerCase()) ||
+            (booking.tenantPhone && u.phone.replace(/\D/g, '') === booking.tenantPhone.replace(/\D/g, '')) ||
+            u.name.toLowerCase() === booking.tenantName.toLowerCase()
+        );
+        if (userToUpdate) {
+          this.updateUser(userToUpdate.id, {
+            pgId: booking.pgId,
+            roomNumber: booking.roomNumber,
+            name: booking.tenantName,
+            phone: booking.tenantPhone,
+            aadhaarMasked: booking.idProofNumber || userToUpdate.aadhaarMasked,
+          });
+        } else {
+          const cleanPhone = booking.tenantPhone.replace(/\D/g, '');
+          const newResident: User = {
+            id: booking.tenantId || `usr-${Date.now()}`,
+            name: booking.tenantName,
+            email: booking.tenantEmail || `${cleanPhone || 'tenant'}@staynest.com`,
+            phone: booking.tenantPhone,
+            role: 'tenant',
+            avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
+            aadhaarMasked: booking.idProofNumber || 'XXXX-XXXX-4819',
+            pgId: booking.pgId,
+            roomNumber: booking.roomNumber,
+            createdAt: new Date().toISOString(),
+          };
+          this.addUser(newResident);
+        }
 
         // Notify tenant
         this.addNotification({

@@ -11,14 +11,25 @@ export const TenantManagementPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTenant, setSelectedTenant] = useState<User | null>(null);
 
+  const getTenantRoom = (t: User) => {
+    if (t.roomNumber) return t.roomNumber;
+    const booking = dataService.getBookings().find(
+      (b) =>
+        (b.tenantId === t.id || (b.tenantEmail && b.tenantEmail.toLowerCase() === t.email.toLowerCase())) &&
+        b.status === 'approved'
+    );
+    return booking ? booking.roomNumber : 'Unassigned';
+  };
+
   const filtered = tenants.filter((t) => {
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
+      const r = getTenantRoom(t).toLowerCase();
       return (
         t.name.toLowerCase().includes(q) ||
         t.email.toLowerCase().includes(q) ||
         t.phone.includes(q) ||
-        (t.roomNumber && t.roomNumber.toLowerCase().includes(q))
+        r.includes(q)
       );
     }
     return true;
@@ -93,7 +104,9 @@ export const TenantManagementPage: React.FC = () => {
                   </td>
 
                   <td className="p-3.5">
-                    <span className="font-bold text-indigo-700 block">Room {tenant.roomNumber || 'A-203'}</span>
+                    <span className="font-bold text-indigo-700 block">
+                      {getTenantRoom(tenant) !== 'Unassigned' ? `Room ${getTenantRoom(tenant)}` : 'Pending Room Allocation'}
+                    </span>
                     <span className="text-[11px] text-slate-500">Sunrise Residency (Kothrud)</span>
                   </td>
 
@@ -152,7 +165,9 @@ export const TenantManagementPage: React.FC = () => {
                   <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded">
                     KYC APPROVED
                   </span>
-                  <span className="text-[11px] text-slate-500">Allocated: Room {selectedTenant.roomNumber || 'A-203'}</span>
+                  <span className="text-[11px] text-slate-500">
+                    Allocated: {getTenantRoom(selectedTenant) !== 'Unassigned' ? `Room ${getTenantRoom(selectedTenant)}` : 'Pending Allocation'}
+                  </span>
                 </div>
               </div>
             </div>

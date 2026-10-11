@@ -24,7 +24,9 @@ export class ApiError extends Error {
  * when the backend is down, which is the offline case the fallback exists for.
  */
 export function isServerRejection(error: unknown): error is ApiError {
-  return error instanceof ApiError && ![502, 503, 504].includes(error.status);
+  // Authoritative application rejections are 4xx (400 Bad Request, 403 Forbidden, 404, 409 Conflict, 422).
+  // 5xx (500, 502, 503, 504) indicate server crash, proxy error or backend offline, and must fall back.
+  return error instanceof ApiError && error.status >= 400 && error.status < 500;
 }
 
 class ApiClient {
