@@ -4,9 +4,11 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-# Spring Boot 3.3.4 predates JDK 24+. Pin Java 21 when the macOS helper can
-# find it; otherwise leave whatever JAVA_HOME already points at alone.
-JAVA_21 := $(shell /usr/libexec/java_home -v 21 2>/dev/null)
+# Spring Boot 3.3.4 predates JDK 24+, and a newer default JDK fails at startup
+# on class file versions. Find a 21 via the macOS helper, else the usual Linux
+# install paths. If neither turns one up, leave JAVA_HOME alone.
+JAVA_21 := $(shell /usr/libexec/java_home -v 21 2>/dev/null \
+                   || ls -d /usr/lib/jvm/*java-21* /usr/lib/jvm/*-21-openjdk* 2>/dev/null | head -1)
 ifneq ($(JAVA_21),)
 export JAVA_HOME := $(JAVA_21)
 endif
