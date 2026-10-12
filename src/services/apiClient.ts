@@ -1,7 +1,7 @@
 export const TOKEN_STORAGE_KEY = 'staynest_jwt_token';
 
 /**
- * The server answered and rejected the request (401, 403, 409, 422, 500...).
+ * The server answered with an error status (400, 401, 403, 409, 422, 500...).
  * Distinct from a network failure, where the request never arrived at all.
  */
 export class ApiError extends Error {
@@ -19,9 +19,6 @@ export class ApiError extends Error {
  * request never getting there. Write paths must surface these instead of
  * falling back to the local store, otherwise a rejected write (no permission,
  * validation failure) looks like it succeeded until the next reload.
- *
- * 502/503/504 are excluded: those come from the dev proxy or a load balancer
- * when the backend is down, which is the offline case the fallback exists for.
  */
 export function isServerRejection(error: unknown): error is ApiError {
   // Authoritative application rejections are 4xx (400 Bad Request, 403 Forbidden, 404, 409 Conflict, 422).
