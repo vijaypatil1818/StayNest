@@ -44,14 +44,25 @@ export const RaiseComplaintModal: React.FC<RaiseComplaintModalProps> = ({
       return;
     }
 
+    // A complaint is authored by the resident who is experiencing the problem.
+    // Without this, whoever clicks the button is written into the tenant fields —
+    // an owner raising a ticket would be recorded as having raised it as a tenant.
+    if (!currentUser || currentUser.role !== 'tenant') {
+      setError('Only a tenant can raise a complaint. Sign in with the tenant account for this room.');
+      return;
+    }
+
+    const pgId = currentUser.pgId || 'pg-1';
+    const pg = dataService.getPGById(pgId);
+
     const newTicket: Complaint = {
       id: `cmp-${Date.now()}`,
       ticketNumber: `CMP-${Math.floor(1000 + Math.random() * 9000)}`,
-      tenantId: currentUser?.id || 'usr-tenant-1',
-      tenantName: currentUser?.name || 'Rahul Patil',
-      tenantPhone: currentUser?.phone || '+91 91234 56789',
-      pgId: currentUser?.pgId || 'pg-1',
-      pgName: 'Sunrise Residency',
+      tenantId: currentUser.id,
+      tenantName: currentUser.name,
+      tenantPhone: currentUser.phone,
+      pgId,
+      pgName: pg?.name || 'Unknown PG',
       roomId: 'rm-101',
       roomNumber,
       category,
@@ -65,8 +76,8 @@ export const RaiseComplaintModal: React.FC<RaiseComplaintModalProps> = ({
       comments: [
         {
           id: `comm-${Date.now()}`,
-          senderName: currentUser?.name || 'Tenant',
-          role: 'tenant',
+          senderName: currentUser.name,
+          role: currentUser.role,
           message: 'Ticket created with priority ' + priority.toUpperCase(),
           timestamp: new Date().toISOString(),
         },

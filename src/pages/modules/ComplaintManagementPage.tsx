@@ -90,6 +90,10 @@ export const ComplaintManagementPage: React.FC = () => {
           </p>
         </div>
 
+        {/* Only a resident raises a complaint. Owners and admins act on existing
+            tickets instead. ponytail: no raise-on-behalf-of-tenant flow yet —
+            add a tenant picker here if owners need to log walk-in complaints. */}
+        {role === 'tenant' && (
         <button
           onClick={() => setIsRaiseModalOpen(true)}
           className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -97,6 +101,7 @@ export const ComplaintManagementPage: React.FC = () => {
           <Plus className="w-4 h-4" />
           <span>Raise New Maintenance Ticket</span>
         </button>
+        )}
       </div>
 
       {/* Main 2-Column Layout: Left List & Right Detail Workspace */}
