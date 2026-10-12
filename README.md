@@ -8,6 +8,7 @@ property and room inventory, bookings, rent invoicing and payments, complaints a
 
 ---
 
+New to the project? [PROJECT_GUIDE.md](PROJECT_GUIDE.md) explains the whole thing in plain language.
 Design notes, SE/UML constructs and the invariant audit live in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Project layout
