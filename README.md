@@ -73,6 +73,7 @@ Open `http://localhost:3000` and sign in with one of the [demo accounts](#demo-a
 | `make build` | Type check and production bundle |
 | `make health` | `curl` the health endpoint |
 | `make db-shell` | A `mysql` prompt against the StayNest database |
+| `make stop` | Stop whatever is serving `:8080` and `:3000` — use when a target says the port is already in use |
 | `make db-down` | Stop the database container, keeping its data |
 | `make reset` | Delete the database container and its data |
 | `make clean` | Remove `dist/` and `backend/target/` |

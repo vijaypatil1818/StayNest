@@ -17,6 +17,10 @@ endif
 # Spring Boot does not read .env itself, so source it here.
 LOAD_ENV = set -a && [ -f .env ] && . ./.env; set +a
 
+# Fail fast with a clear message if something already listens on a port (works in bash on macOS and Linux).
+port_free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
+	  echo "Port $(1) is already in use: $(2) is probably already running. Check with 'make health' or free it with 'make stop'."; exit 1; fi
+
 DB_CONTAINER := staynest-mysql
 # How `make db-create` authenticates to a local MySQL as an admin
 MYSQL_ROOT ?= -uroot
@@ -24,7 +28,7 @@ MYSQL_ROOT ?= -uroot
 DB_NAME := staynest_db
 
 .PHONY: help setup db-up db-create db-down db-logs db-shell backend \
-        backend-test install frontend build test health clean reset
+        backend-test install frontend build test health stop clean reset
 
 help: ## List available targets
 	@echo "StayNest — make <target>"
@@ -105,6 +109,7 @@ db-shell: ## Open a mysql prompt against the StayNest database
 # ---------------------------------------------------------------- backend
 
 backend: .env ## Run the Spring Boot API on :8080 (Flyway migrates on boot)
+	@$(call port_free,8080,the backend)
 	@$(LOAD_ENV); cd backend && mvn spring-boot:run
 
 backend-test: ## Run backend tests (in-memory H2, no MySQL needed)
@@ -122,6 +127,7 @@ node_modules: package.json
 	@touch node_modules
 
 frontend: .env node_modules ## Run the Vite dev server on :3000
+	@$(call port_free,3000,the frontend)
 	@npm run dev
 
 build: node_modules ## Type check and build the production bundle
@@ -132,6 +138,12 @@ build: node_modules ## Type check and build the production bundle
 test: ## Run frontend and backend tests
 	@npm test
 	@cd backend && mvn test
+
+stop: ## Stop whatever is serving the backend (:8080) and frontend (:3000)
+	@for port in 8080 3000; do \
+	   pids=$$(lsof -ti tcp:$$port -sTCP:LISTEN 2>/dev/null); \
+	   if [ -n "$$pids" ]; then kill $$pids && echo "✓ stopped :$$port (pid $$pids)"; else echo "  :$$port not running"; fi; \
+	 done
 
 clean: ## Remove build output
 	@rm -rf dist backend/target
