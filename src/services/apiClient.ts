@@ -64,7 +64,8 @@ class ApiClient {
     const token = this.getToken();
 
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
+      // FormData must set its own multipart boundary, so never force JSON on it
+      ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       Accept: 'application/json',
       ...((options.headers as Record<string, string>) || {}),
     };
@@ -104,6 +105,23 @@ class ApiClient {
       // Re-throw so caller handles error appropriately
       throw error;
     }
+  }
+
+  public postForm<T>(endpoint: string, form: FormData): Promise<T> {
+    return this.request<T>(endpoint, { method: 'POST', body: form });
+  }
+
+  /** Authenticated binary download (e.g. a PDF), returned as a Blob. */
+  public async getBlob(endpoint: string): Promise<Blob> {
+    const token = this.getToken();
+    const response = await fetch(`${this.getBaseUrl()}${endpoint}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ message: `HTTP Error ${response.status}` }));
+      throw new ApiError(response.status, errorData.message || `Request failed with status ${response.status}`);
+    }
+    return response.blob();
   }
 
   public get<T>(endpoint: string): Promise<T> {

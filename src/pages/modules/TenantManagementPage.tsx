@@ -3,6 +3,7 @@ import { dataService } from '../../services/dataService';
 import { User } from '../../types';
 import { Users, Phone, Mail, FileText, CheckCircle2, Search, Eye } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
+import { AadhaarReviewPanel } from '../../components/kyc/AadhaarReviewPanel';
 
 export const TenantManagementPage: React.FC = () => {
   const [tenants] = useState<User[]>(() =>
@@ -55,6 +56,8 @@ export const TenantManagementPage: React.FC = () => {
       </div>
 
       {/* Search Bar */}
+      <AadhaarReviewPanel />
+
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-3 text-xs">
         <Search className="w-4 h-4 text-slate-400" />
         <input
