@@ -1,3 +1,4 @@
+import { KycSummary, useKycLookup } from '../../components/kyc/useKycLookup';
 import React, { useState, useEffect } from 'react';
 import { dataService } from '../../services/dataService';
 import { bookingService } from '../../services/bookingService';
@@ -12,6 +13,7 @@ interface BookingManagementPageProps {
 }
 
 export const BookingManagementPage: React.FC<BookingManagementPageProps> = () => {
+  const kycFor = useKycLookup();
   const { role, currentUser } = useAuth();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(false);
@@ -122,9 +124,7 @@ export const BookingManagementPage: React.FC<BookingManagementPageProps> = () =>
                     <td className="p-3.5">
                       <p className="font-bold text-slate-900">{b.tenantName}</p>
                       <p className="text-[11px] text-slate-500">{b.tenantPhone}</p>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {b.idProofType}: {b.idProofNumber}
-                      </span>
+                      <KycSummary kyc={kycFor(b.tenantEmail)} className="block text-[10px] text-slate-400 font-mono" />
                     </td>
 
                     <td className="p-3.5">

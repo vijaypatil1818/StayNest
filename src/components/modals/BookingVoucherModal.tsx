@@ -1,3 +1,4 @@
+import { KycSummary, useKycLookup } from '../kyc/useKycLookup';
 import React from 'react';
 import { Modal } from '../ui/Modal';
 import { Booking } from '../../types';
@@ -15,6 +16,7 @@ export const BookingVoucherModal: React.FC<BookingVoucherModalProps> = ({
   onClose,
   booking,
 }) => {
+  const kycFor = useKycLookup();
   if (!booking) return null;
 
   const handlePrint = () => {
@@ -83,8 +85,10 @@ export const BookingVoucherModal: React.FC<BookingVoucherModalProps> = ({
           {/* KYC verification block */}
           <div className="flex items-center justify-between p-3.5 bg-indigo-50/40 border border-indigo-100 rounded-lg text-xs">
             <div>
-              <p className="font-semibold text-indigo-900">Identity Document Verified</p>
-              <p className="text-indigo-700/80">{booking.idProofType}: <span className="font-mono">{booking.idProofNumber}</span></p>
+              <p className="font-semibold text-indigo-900">
+                {kycFor(booking.tenantEmail)?.fullyVerified ? 'Identity Fully Verified' : 'Identity Verification In Progress'}
+              </p>
+              <KycSummary kyc={kycFor(booking.tenantEmail)} className="text-indigo-700/80 font-mono" />
             </div>
             <div className="p-2 bg-white rounded border border-indigo-200 text-slate-800">
               <QrCode className="w-8 h-8" />

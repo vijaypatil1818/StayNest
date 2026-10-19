@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { AadhaarKycCard } from '../../components/kyc/AadhaarKycCard';
-import { AadhaarKyc, kycService } from '../../services/kycService';
+import { KycDocCard } from '../../components/kyc/KycDocCard';
+import { byType, KYC_TYPES, KycDoc, kycService } from '../../services/kycService';
 import { dataService } from '../../services/dataService';
 import {
   ShieldCheck,
@@ -28,11 +28,15 @@ interface ProfileKYCPageProps {
 
 export const ProfileKYCPage: React.FC<ProfileKYCPageProps> = ({ onNavigate }) => {
   const { currentUser, updateProfile } = useAuth();
-  const [kyc, setKyc] = useState<AadhaarKyc | null>(null);
+  const [kycDocs, setKycDocs] = useState<KycDoc[] | null>(null);
   useEffect(() => {
-    kycService.getMine().then(setKyc).catch(() => setKyc(null));
+    kycService.getMine().then(setKycDocs).catch(() => setKycDocs(null));
   }, [currentUser?.id]);
-  const kycVerified = kyc?.status === 'VERIFIED';
+  const replaceDoc = (d: KycDoc) => setKycDocs((all) => (all ?? []).filter((x) => x.docType !== d.docType).concat(d));
+  const kycStatuses = KYC_TYPES.map((t) => byType(kycDocs, t)?.status ?? 'NOT_SUBMITTED');
+  const kycVerified = kycStatuses.every((s) => s === 'VERIFIED');
+  const kycPending = !kycVerified && kycStatuses.some((s) => s === 'PENDING');
+  const kycDoneCount = kycStatuses.filter((s) => s === 'VERIFIED').length;
 
   // Find tenant's active approved booking or current room allocation
   const allBookings = dataService.getBookings();
@@ -80,7 +84,6 @@ export const ProfileKYCPage: React.FC<ProfileKYCPageProps> = ({ onNavigate }) =>
   const [businessName, setBusinessName] = useState(
     currentUser?.businessName || 'MIT World Peace University (Student)'
   );
-  const [pan, setPan] = useState(currentUser?.panMasked || 'ABCDE****F');
   const [permanentAddress, setPermanentAddress] = useState(
     'Flat 402, Sharda Heights, Gangapur Road, Nashik, Maharashtra - 422005'
   );
@@ -94,7 +97,6 @@ export const ProfileKYCPage: React.FC<ProfileKYCPageProps> = ({ onNavigate }) =>
       phone,
       emergencyContact,
       businessName,
-      panMasked: pan,
     });
     setSaveSuccess(true);
     setIsEditModalOpen(false);
@@ -160,7 +162,7 @@ export const ProfileKYCPage: React.FC<ProfileKYCPageProps> = ({ onNavigate }) =>
                 <h2 className="text-lg font-bold">{currentUser?.name || 'Resident Tenant'}</h2>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 border ${kycVerified ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40' : 'bg-amber-500/20 text-amber-200 border-amber-400/40'}`}>
                   <ShieldCheck className="w-3 h-3" />
-                  <span>{kycVerified ? 'KYC VERIFIED' : kyc?.status === 'PENDING' ? 'KYC PENDING REVIEW' : 'KYC NOT VERIFIED'}</span>
+                  <span>{kycVerified ? 'KYC VERIFIED' : kycPending ? 'KYC PENDING REVIEW' : `KYC ${kycDoneCount}/3 VERIFIED`}</span>
                 </span>
               </div>
               <p className="text-xs text-indigo-200 mt-0.5">
@@ -179,11 +181,11 @@ export const ProfileKYCPage: React.FC<ProfileKYCPageProps> = ({ onNavigate }) =>
 
           {kycVerified && (
           <div className="flex flex-col sm:items-end gap-1.5 text-xs text-indigo-200">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-indigo-300">Verification Certificate</span>
-            <span className="font-mono text-white text-xs font-semibold">SN-KYC-2026-9921-VERIFIED</span>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-indigo-300">Police Clearance Ref.</span>
+            <span className="font-mono text-white text-xs font-semibold">{byType(kycDocs, 'police')?.numberMasked}</span>
             <span className="text-[11px] text-emerald-300 flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Background & Police Verified</span>
+              <span>Aadhaar, PAN & Police Verified</span>
             </span>
           </div>
           )}
@@ -199,42 +201,16 @@ export const ProfileKYCPage: React.FC<ProfileKYCPageProps> = ({ onNavigate }) =>
               <Award className="w-4 h-4 text-indigo-600" />
               <span>Government Identity (KYC Documents)</span>
             </h3>
-            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-              Authentic
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${kycVerified ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-amber-700 bg-amber-50 border-amber-200'}`}>
+              {kycDoneCount} of 3 verified
             </span>
           </div>
 
           <div className="space-y-3">
-            {/* Aadhaar Card: real upload + verification status */}
-            <AadhaarKycCard kyc={kyc} onChange={setKyc} />
-
-            {/* PAN Card */}
-            <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-bold text-slate-700 uppercase">Permanent Account Number (PAN)</p>
-                <p className="font-mono font-semibold text-slate-900 mt-0.5 text-xs">
-                  {currentUser?.panMasked || 'ABCDE****F'}
-                </p>
-                <p className="text-[10px] text-slate-400 mt-0.5">Income Tax Dept database verified</p>
-              </div>
-              <span className="px-2 py-1 bg-emerald-100 text-emerald-800 rounded-lg text-[10px] font-bold flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                Verified
-              </span>
-            </div>
-
-            {/* Police Verification */}
-            <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-bold text-slate-700 uppercase">Police Tenant Verification</p>
-                <p className="font-medium text-slate-900 mt-0.5 text-xs">Pune City Police Dept</p>
-                <p className="text-[10px] text-slate-400 mt-0.5">Ref: POL/KOTHRUD/2026/8942</p>
-              </div>
-              <span className="px-2 py-1 bg-emerald-100 text-emerald-800 rounded-lg text-[10px] font-bold flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                Cleared
-              </span>
-            </div>
+            {/* Aadhaar, PAN (tenant uploads, owner reviews) and police verification (recorded by the owner) */}
+            {KYC_TYPES.map((t) => (
+              <KycDocCard key={t} type={t} doc={byType(kycDocs, t)} onChange={replaceDoc} />
+            ))}
           </div>
         </div>
 
@@ -413,16 +389,7 @@ export const ProfileKYCPage: React.FC<ProfileKYCPageProps> = ({ onNavigate }) =>
 
           <div className="grid grid-cols-2 gap-3">
             {/* Aadhaar is submitted and verified from the Aadhaar card on this page, not typed in here. */}
-            <div>
-              <label className="block font-medium text-slate-700 mb-1">PAN Card Number</label>
-              <input
-                type="text"
-                value={pan}
-                onChange={(e) => setPan(e.target.value)}
-                placeholder="ABCDE****F"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white font-mono"
-              />
-            </div>
+            {/* PAN is submitted and verified from the PAN card on this page. */}
           </div>
 
           <div>

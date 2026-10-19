@@ -1,15 +1,25 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { dataService } from '../../services/dataService';
 import { User } from '../../types';
 import { Users, Phone, Mail, FileText, CheckCircle2, Search, Eye } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
-import { AadhaarReviewPanel } from '../../components/kyc/AadhaarReviewPanel';
+import { KycRegistryPanel } from '../../components/kyc/KycRegistryPanel';
+import { kycService, TenantKyc } from '../../services/kycService';
 
 export const TenantManagementPage: React.FC = () => {
   const [tenants] = useState<User[]>(() =>
     dataService.getUsers().filter((u) => u.role === 'tenant')
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const [kycRows, setKycRows] = useState<TenantKyc[] | null>(null);
+  const [kycError, setKycError] = useState('');
+  const loadKyc = () =>
+    kycService.registry().then((r) => { setKycRows(r); setKycError(''); })
+      .catch((e) => setKycError(e.message || 'Could not load KYC records'));
+  useEffect(() => { loadKyc(); }, []);
+  const kycFor = (email: string) => kycRows?.find((r) => r.email.toLowerCase() === email.toLowerCase());
+  const verifiedCount = kycRows?.filter((r) => r.fullyVerified).length ?? 0;
+  const totalKyc = kycRows?.length ?? 0;
   const [selectedTenant, setSelectedTenant] = useState<User | null>(null);
 
   const getTenantRoom = (t: User) => {
@@ -49,14 +59,18 @@ export const TenantManagementPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200/70 flex items-center gap-1.5">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          <span>100% Aadhaar / Police Verification Compliant</span>
-        </div>
+        {kycRows && (
+          <div className={`text-xs font-semibold px-3 py-1.5 rounded-xl border flex items-center gap-1.5 ${totalKyc > 0 && verifiedCount === totalKyc ? 'text-emerald-700 bg-emerald-50 border-emerald-200/70' : 'text-amber-800 bg-amber-50 border-amber-200/70'}`}>
+            <CheckCircle2 className="w-4 h-4" />
+            <span>
+              {totalKyc === 0 ? 'No tenants yet' : `${verifiedCount} of ${totalKyc} tenants fully verified (${Math.round((100 * verifiedCount) / totalKyc)}%) · Aadhaar, PAN & Police`}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Search Bar */}
-      <AadhaarReviewPanel />
+      <KycRegistryPanel rows={kycRows} error={kycError} onChanged={loadKyc} />
 
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-3 text-xs">
         <Search className="w-4 h-4 text-slate-400" />
@@ -114,8 +128,8 @@ export const TenantManagementPage: React.FC = () => {
                   </td>
 
                   <td className="p-3.5 font-mono text-[11px]">
-                    <p className="text-slate-800">Aadhaar: {tenant.aadhaarMasked || 'XXXX-XXXX-4819'}</p>
-                    <p className="text-slate-400">PAN: {tenant.panMasked || 'ABCDE****F'}</p>
+                    <p className="text-slate-800">Aadhaar: {kycFor(tenant.email)?.aadhaar?.numberMasked ?? 'not submitted'} <span className="text-slate-400">({(kycFor(tenant.email)?.aadhaar?.status ?? 'NOT_SUBMITTED').replace('_', ' ').toLowerCase()})</span></p>
+                    <p className="text-slate-500">PAN: {kycFor(tenant.email)?.pan?.numberMasked ?? 'not submitted'} <span className="text-slate-400">({(kycFor(tenant.email)?.pan?.status ?? 'NOT_SUBMITTED').replace('_', ' ').toLowerCase()})</span></p>
                   </td>
 
                   <td className="p-3.5 text-[11px] text-slate-600 max-w-xs truncate">
@@ -186,11 +200,11 @@ export const TenantManagementPage: React.FC = () => {
               </div>
               <div>
                 <p className="text-[10px] uppercase font-bold text-slate-400">Aadhaar (Masked)</p>
-                <p className="font-mono font-semibold text-slate-900 mt-0.5">{selectedTenant.aadhaarMasked || 'XXXX-XXXX-4819'}</p>
+                <p className="font-mono font-semibold text-slate-900 mt-0.5">{kycFor(selectedTenant.email)?.aadhaar?.numberMasked ?? 'Not submitted'}</p>
               </div>
               <div>
                 <p className="text-[10px] uppercase font-bold text-slate-400">PAN Card (Masked)</p>
-                <p className="font-mono font-semibold text-slate-900 mt-0.5">{selectedTenant.panMasked || 'ABCDE****F'}</p>
+                <p className="font-mono font-semibold text-slate-900 mt-0.5">{kycFor(selectedTenant.email)?.pan?.numberMasked ?? 'Not submitted'}</p>
               </div>
             </div>
 

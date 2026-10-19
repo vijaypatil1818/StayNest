@@ -32,8 +32,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [tenantName, setTenantName] = useState(currentUser?.name || 'Rahul Patil');
   const [tenantEmail, setTenantEmail] = useState(currentUser?.email || 'tenant@staynest.com');
   const [tenantPhone, setTenantPhone] = useState(currentUser?.phone || '+91 91234 56789');
-  const [idProofType, setIdProofType] = useState('Aadhaar Card');
-  const [idProofNumber, setIdProofNumber] = useState('XXXX-XXXX-4819');
   const [notes, setNotes] = useState('Looking forward to smooth move-in. Clean vegetarian meal preferred.');
   const [error, setError] = useState('');
   const [createdBooking, setCreatedBooking] = useState<Booking | null>(null);
@@ -75,7 +73,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         dataService.updateUser(existingUser.id, {
           name: tenantName.trim(),
           phone: tenantPhone.trim(),
-          aadhaarMasked: idProofNumber.trim(),
           email: tenantEmail.trim() || existingUser.email,
         });
       } else if (!currentUser || currentUser.role !== 'tenant') {
@@ -87,7 +84,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           phone: tenantPhone.trim(),
           role: 'tenant' as const,
           avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
-          aadhaarMasked: idProofNumber.trim(),
           pgId: pg.id,
           roomNumber: room.roomNumber,
           createdAt: new Date().toISOString(),
@@ -97,7 +93,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         dataService.updateUser(currentUser.id, {
           name: tenantName.trim(),
           phone: tenantPhone.trim(),
-          aadhaarMasked: idProofNumber.trim(),
         });
       }
 
@@ -120,8 +115,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         depositAmount: room.securityDeposit,
         totalPaid: 0,
         status: 'pending',
-        idProofType,
-        idProofNumber: idProofNumber.trim(),
         notes,
       };
 
@@ -309,25 +302,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   <FileText className="w-3.5 h-3.5 text-slate-400" />
                   ID Proof (KYC)
                 </label>
-                <div className="flex gap-2">
-                  <select
-                    value={idProofType}
-                    onChange={(e) => setIdProofType(e.target.value)}
-                    className="w-1/2 px-2 py-2 border border-slate-200 rounded-lg bg-white text-xs"
-                  >
-                    <option value="Aadhaar Card">Aadhaar</option>
-                    <option value="PAN Card">PAN</option>
-                    <option value="Passport">Passport</option>
-                  </select>
-                  <input
-                    type="text"
-                    required
-                    value={idProofNumber}
-                    onChange={(e) => setIdProofNumber(e.target.value)}
-                    placeholder="XXXX-XXXX-1234"
-                    className="w-1/2 px-2 py-2 border border-slate-200 rounded-lg bg-white text-xs"
-                  />
-                </div>
+                <p className="px-2 py-2 border border-slate-200 rounded-lg bg-slate-50 text-[11px] text-slate-600">
+                  Verified separately: upload Aadhaar &amp; PAN under <strong>My Profile (KYC)</strong>. Your owner reviews them after booking.
+                </p>
               </div>
             </div>
 
